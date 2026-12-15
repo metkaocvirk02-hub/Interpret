@@ -239,6 +239,7 @@ let S={url:'',token:''},D=null,SCR='home',NAV=['home'],SIG={};
 try{Object.assign(S,JSON.parse(localStorage.getItem('interpret')||'{}'))}catch(e){}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f1=x=>x.toFixed(1).replace('.',',');
+const lvl=p=>{const a=Math.abs(p),l=a<10?0:a<20?1:a<40?2:3;return p<0?-l:l};
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
 const ts=x=>Date.parse(x.timestamp||x.created_at);
 const fmtD=ms=>new Date(ms).toLocaleDateString('sl-SI',{day:'numeric',month:'numeric'});
@@ -337,11 +338,12 @@ async function fillDays(){
       buildDays();renderBars()}catch(x){}}}
   finally{FWB=false}}
 function renderBars(){
-  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),MAX=Z-30,SC=15;
+  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),MAX=Z-30,SC=3;
   const cols=DAYS.map((d,i)=>{const has=d.pct!=null;let b='';
-    if(has){const h=Math.max(10,Math.min(1,Math.abs(d.pct)/SC)*MAX);
-      if(d.pct>=0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-20}px">${sgn(d.pct)}</div>`;
-      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+4}px">${sgn(d.pct)}</div>`}
+    if(has){const lv=lvl(d.pct),h=lv===0?8:Math.abs(lv)/3*MAX;
+      if(lv===0)b=`<div class="br" style="top:${Z-4}px;height:8px;background:#fff;border-radius:4px"></div><div class="bv" style="top:${Z-28}px">0</div>`;
+      else if(lv>0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-22}px">${sgn(lv)}</div>`;
+      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+4}px">${sgn(lv)}</div>`}
     else b=`<div class="nd" style="top:${Z-5}px"></div>`;
     const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
     return`<button class="bc${d.today?' td':''}" data-d="${i}" style="height:${H}px">${b}<div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
@@ -362,19 +364,19 @@ function signals(){
   const ex=[],sl=[],me=[];let e='g',s='g',r='g';
   const up=(cur,n)=>n==='r'||(n==='y'&&cur==='g')?n:cur;
   const nt=adj?' (napoved popravljena za tvojo današnjo občutljivost)':'';
-  if(g<5||m120<4){e=up(e,'r');ex.push(`Glukoza ${f1(g)}, najnižja napoved v 2 h ~${f1(m120)}${nt}.`)}
-  else if(g<6.5||m120<5.5){e=up(e,'y');ex.push(`Glukoza ${f1(g)}, najnižja napoved v 2 h ~${f1(m120)}${nt}. Za začetek telovadbe je malo nizka.`)}
+  if(g<5||m120<4){e=up(e,'r');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}.`)}
+  else if(g<6.5||m120<5.5){e=up(e,'y');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}. Za začetek telovadbe je malo nizka.`)}
   if(g>14){e=up(e,'y');ex.push('Glukoza je visoka. Preveri ketone.')}
-  if(!ex.length)ex.push(`Glukoza ${f1(g)} in napoved ostajata v dobrem območju.`);
-  if(mAll<3.9){s=up(s,'r');sl.push(`Napoved gre do ~${f1(mAll)}${nt}.`)}
-  else if(mAll<5){s=up(s,'y');sl.push(`Napoved gre do ~${f1(mAll)}${nt}.`)}
-  if(g>13){s=up(s,'y');sl.push(`Glukoza je visoka (${f1(g)}).`)}
-  if(!sl.length)sl.push(`Napoved ostaja nad 5 (najnižja ~${f1(mAll)}).`);
-  if(g>10&&rising){r='r';me.push(`Glukoza ${f1(g)} je visoka in še raste (napoved vrh ~${f1(pk60)} v 1 h).`)}
-  else if(g>10){r='y';me.push(`Glukoza ${f1(g)} je visoka, a ne raste več.`)}
-  else if(g<3.9){r='y';me.push(`Glukoza ${f1(g)} je nizka. Najprej jo popravi.`)}
-  else if(pk60>10){r='y';me.push(`V rangu (${f1(g)}), a napoved gre čez 10 (vrh ~${f1(pk60)}).`)}
-  else me.push(`V rangu (${f1(g)}) in brez napovedanega dviga. Lahko ješ.`);
+  if(!ex.length)ex.push(`Glukoza ${f1(g)} mmol/l in napoved ostajata v dobrem območju.`);
+  if(mAll<3.9){s=up(s,'r');sl.push(`Napoved gre do ~${f1(mAll)} mmol/l${nt}.`)}
+  else if(mAll<5){s=up(s,'y');sl.push(`Napoved gre do ~${f1(mAll)} mmol/l${nt}.`)}
+  if(g>13){s=up(s,'y');sl.push(`Glukoza je visoka (${f1(g)} mmol/l).`)}
+  if(!sl.length)sl.push(`Napoved ostaja nad 5 (najnižja ~${f1(mAll)} mmol/l).`);
+  if(g>10&&rising){r='r';me.push(`Glukoza ${f1(g)} mmol/l je visoka in še raste (napoved vrh ~${f1(pk60)} mmol/l v 1 h).`)}
+  else if(g>10){r='y';me.push(`Glukoza ${f1(g)} mmol/l je visoka, a ne raste več.`)}
+  else if(g<3.9){r='y';me.push(`Glukoza ${f1(g)} mmol/l je nizka. Najprej jo popravi.`)}
+  else if(pk60>10){r='y';me.push(`V ciljnem območju (${f1(g)} mmol/l), a napoved gre čez 10 (vrh ~${f1(pk60)} mmol/l).`)}
+  else me.push(`V ciljnem območju (${f1(g)} mmol/l) in brez napovedanega dviga. Lahko ješ.`);
   return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me}}
 }
 
@@ -471,8 +473,8 @@ function tddBar(i){
   <rect x="${(x0+eb).toFixed(1)}" y="10" width="${ec.toFixed(1)}" height="38" rx="8" fill="none" stroke="#2a2530" stroke-width="2.5" stroke-dasharray="6 5"/>
   <text x="${x0}" y="66" font-size="11.5" font-weight="700" fill="#2a2530">dejansko ${f1(i.a)} E</text>
   <text x="${x0+W}" y="66" font-size="11.5" font-weight="700" text-anchor="end" fill="#2a2530">črtkano ${f1(i.e)} E</text>
-  <text x="${x0}" y="8" font-size="10" fill="rgba(42,37,48,.7)">bazal</text>
-  <text x="${x0+W}" y="8" font-size="10" text-anchor="end" fill="rgba(42,37,48,.7)">bolus</text></svg>`}
+  ${wb>16?`<text x="${(x0+wb/2).toFixed(1)}" y="35" font-size="15" font-weight="900" text-anchor="middle" fill="#2a2530">D</text>`:''}
+  ${wo>16?`<text x="${(x0+wb+wo/2).toFixed(1)}" y="35" font-size="15" font-weight="900" text-anchor="middle" fill="#2a2530">H</text>`:''}</svg>`}
 /* ---------- report ---------- */
 function reportHtml(){
   if(!D)return'Ni podatkov. Odpri nastavitve (⚙︎) in dodaj žeton.';
@@ -776,7 +778,7 @@ document.addEventListener('click',e=>{
   const bc=e.target.closest('.bc[data-d]');
   if(bc){const d=DAYS[+bc.dataset.d];if(!d)return;
     const dn=new Date(d.ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
-    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<5?'kot pričakovano':d.pct>0?'večja odpornost':'večja občutljivost'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (bazal ${f1(d.i.ba)} + bolusi ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<10?'kot pričakovano (stopnja 0)':(d.pct>0?'večja odpornost':'večja občutljivost')+' (stopnja '+sgn(lvl(d.pct))+' od 3)'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (D ${f1(d.i.ba)} + H ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='open'){FV.id=b.dataset.id;FV.filter='all';go('food');const f=curF();if(f)fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
   else if(a==='fg'){FV.g=b.dataset.g;renderList()}
