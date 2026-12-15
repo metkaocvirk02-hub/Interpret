@@ -193,6 +193,7 @@ body::after{display:none}
 .w.cw{width:auto;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:14px 12px}
 .cc.hr{background:#fff08a}
 .cw{width:auto;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:none!important;border:0!important;box-shadow:none!important;padding:0}
+.bin,.bc{height:auto}
 </style></head>
 <body>
 <div id="bg"></div>
@@ -208,7 +209,7 @@ body::after{display:none}
   </div>
   <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
  </div>
- <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Report</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
+ <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -286,26 +287,32 @@ function parseProf(r){try{const p=Array.isArray(r)?r[0]:r;const st=p.store||{};c
   const o={basal:sch(d.basal),icr:sch(d.carbratio)};return o.basal.length&&o.icr.length?o:null}catch(e){return null}}
 function profVal(arr,t){const d=new Date(t),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();let v=arr[arr.length-1].v;for(const e of arr){if(e.s<=sec)v=e.v;else break}return v}
 function profDay(){if(!PROF)return null;let b=0;const t0=dayStart(Date.now());for(let i=0;i<288;i++)b+=profVal(PROF.basal,t0+i*3e5+15e4)/12;return b}
-function buildTL(tr,prof,t0,t1){
+function minG(E,a,b){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<a)lo=m+1;else hi=m}let mn=null;for(let i=lo;i<E.length&&E[i].mills<=b;i++){if(mn==null||E[i].sgv<mn)mn=E[i].sgv}return mn}
+function buildTL(tr,prof,t0,t1,E){
   if(!prof)return null;
-  const n=Math.max(1,Math.ceil((t1-t0)/3e5)),sch=new Float64Array(n),act=new Float64Array(n),bol=new Float64Array(n),cu=new Float64Array(n);
+  const hasE=E&&E.length,n=Math.max(1,Math.ceil((t1-t0)/3e5)),sch=new Float64Array(n),act=new Float64Array(n),bol=new Float64Array(n),cu=new Float64Array(n),xi=new Float64Array(n),xc=new Float64Array(n);
   const temps=tr.filter(x=>x.eventType==='Temp Basal'&&(x.rate!=null||x.absolute!=null)).map(x=>({s:ts(x),d:(x.duration!=null?+x.duration:30)*6e4,r:+(x.rate!=null?x.rate:x.absolute)})).filter(x=>isFinite(x.s)&&isFinite(x.r)).sort((a,b)=>a.s-b.s);
   let k=-1;
   for(let i=0;i<n;i++){const t=t0+i*3e5+15e4;while(k+1<temps.length&&temps[k+1].s<=t)k++;
     const sr=profVal(prof.basal,t);sch[i]=sr/12;act[i]=(k>=0&&t<temps[k].s+temps[k].d?temps[k].r:sr)/12}
+  const carbsT=tr.filter(x=>x.carbs>0).map(ts);
   for(const x of tr){const t=ts(x);if(!isFinite(t))continue;const i=Math.floor((t-t0)/3e5);if(i<0||i>=n)continue;
-    if(x.eventType!=='Temp Basal'&&/Bolus/.test(x.eventType||'')&&x.insulin>0)bol[i]+=+x.insulin;
-    if(x.carbs>0)cu[i]+=x.carbs/profVal(prof.icr,t)}
+    if(x.eventType!=='Temp Basal'&&/Bolus/.test(x.eventType||'')&&x.insulin>0){
+      if(hasE&&!x.automatic&&x.insulin>=1&&!carbsT.some(c=>c>=t-45*6e4&&c<=t+30*6e4)){const lo=minG(E,t,t+4*36e5);if(lo!=null&&lo<3.9*K){xi[i]+=+x.insulin;continue}}
+      bol[i]+=+x.insulin}
+    if(x.carbs>0){const u=x.carbs/profVal(prof.icr,t);
+      if(hasE&&x.carbs<=24){const g=gAt(E,t);if(g!=null&&g<=4.4*K){xc[i]+=u;continue}}
+      cu[i]+=u}}
   const pf=a=>{const p=new Float64Array(n+1);for(let i=0;i<n;i++)p[i+1]=p[i]+a[i];return p};
-  return{t0,n,P:{sch:pf(sch),act:pf(act),bol:pf(bol),cu:pf(cu)}}}
+  return{t0,n,P:{sch:pf(sch),act:pf(act),bol:pf(bol),cu:pf(cu),xi:pf(xi),xc:pf(xc)}}}
 function tlPct(tl,from,to,minH){
   if(!tl)return{pct:null,n:0};
   const i0=Math.max(0,Math.floor((from-tl.t0)/3e5)),i1=Math.min(tl.n,Math.ceil((to-tl.t0)/3e5));
   if(i1<=i0||(i1-i0)/12<(minH||6))return{pct:null,n:0};
-  const P=tl.P,bs=P.sch[i1]-P.sch[i0],ba=P.act[i1]-P.act[i0],bo=P.bol[i1]-P.bol[i0],cu=P.cu[i1]-P.cu[i0],e=bs+cu,a=ba+bo;
+  const P=tl.P,bs=P.sch[i1]-P.sch[i0],ba=P.act[i1]-P.act[i0],bo=P.bol[i1]-P.bol[i0],cu=P.cu[i1]-P.cu[i0],xi=P.xi[i1]-P.xi[i0],xc=P.xc[i1]-P.xc[i0],e=bs+cu,a=ba+bo;
   if(e<1)return{pct:null,n:0};
-  return{pct:Math.round((a-e)/e*100),n:1,e,a,bs,ba,bo,cu}}
-const tlInfo=r=>r.pct==null||r.e==null?null:{e:r.e,a:r.a,bs:r.bs,ba:r.ba,bo:r.bo,cu:r.cu};
+  return{pct:Math.round((a-e)/e*100),n:1,e,a,bs,ba,bo,cu,xi,xc}}
+const tlInfo=r=>r.pct==null||r.e==null?null:{e:r.e,a:r.a,bs:r.bs,ba:r.ba,bo:r.bo,cu:r.cu,xi:r.xi||0,xc:r.xc||0};
 function build(d){const l=d.E[d.E.length-1],ls=d.ds[d.ds.length-1];
   return{mmol:l.sgv/K,age:(Date.now()-l.mills)/6e4,fc:ls?ls.loop.predicted.values:[],fcStart:ls?Date.parse(ls.loop.predicted.startDate):null,
     iob:ls&&ls.loop.iob?ls.loop.iob.iob:0,cob:ls&&ls.loop.cob?ls.loop.cob.cob:0,raw:d}}
@@ -316,28 +323,29 @@ try{DC=JSON.parse(localStorage.getItem(DKEY)||'{}')||{}}catch(e){}
 function buildDays(){const t0=dayStart(Date.now());DAYS=[];
   for(let i=NDAYS-1;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);const ms=d.getTime(),c=DC[dkey(ms)];
     const o={ms,today:i===0,pct:null,n:0};
-    if(i===0){o.pct=TODAY.pct;o.i=TODAY.info}else if(D&&D.demo){const v=D.demo.days[NDAYS-1-i];o.pct=v==null?null:v;o.n=40}else if(c&&c.v===3){o.pct=c.pct;o.n=c.n;o.i=c.i}
+    if(i===0){o.pct=TODAY.pct;o.i=TODAY.info}else if(D&&D.demo){const v=D.demo.days[NDAYS-1-i];o.pct=v==null?null:v;o.n=40}else if(c&&c.v===4){o.pct=c.pct;o.n=c.n;o.i=c.i}
     DAYS.push(o)}}
 async function fillDays(){
   if(!S.token||(D&&D.demo)||FWB||!PROF)return;FWB=true;
   try{for(let i=1;i<NDAYS;i++){const ms=dayMs(i),to=dayMs(i-1),k=dkey(ms);
-    if(DC[k]&&DC[k].v===3)continue;
+    if(DC[k]&&DC[k].v===4)continue;
     const iso=x=>new Date(x).toISOString();
     try{const tr=await q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=2000`);
-      const tl=buildTL(tr,PROF,ms,to),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:3,i:tlInfo(r)};
+      const en=(await getEntries(ms,to+4*36e5)).filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills);
+      const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)};
       try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
       buildDays();renderBars()}catch(x){}}}
   finally{FWB=false}}
 function renderBars(){
-  const Z=140,MAX=124,SC=Math.max(40,Math.ceil(Math.max(0,...DAYS.filter(d=>d.pct!=null).map(d=>Math.abs(d.pct)))/20)*20);
+  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),MAX=Z-30,SC=15;
   const cols=DAYS.map((d,i)=>{const has=d.pct!=null;let b='';
     if(has){const h=Math.max(10,Math.min(1,Math.abs(d.pct)/SC)*MAX);
-      if(d.pct>=0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-18}px">${sgn(d.pct)}</div>`;
-      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+3}px">${sgn(d.pct)}</div>`}
-    else b='<div class="nd"></div>';
+      if(d.pct>=0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-20}px">${sgn(d.pct)}</div>`;
+      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+4}px">${sgn(d.pct)}</div>`}
+    else b=`<div class="nd" style="top:${Z-5}px"></div>`;
     const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
-    return`<button class="bc${d.today?' td':''}" data-d="${i}">${b}<div class="bl">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
-  const sc=$('bars');sc.innerHTML=`<div class="bin"><div class="zl"></div>${cols}</div>`;
+    return`<button class="bc${d.today?' td':''}" data-d="${i}" style="height:${H}px">${b}<div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
+  const sc=$('bars');sc.innerHTML=`<div class="bin" style="height:${H}px"><div class="zl" style="top:${Z-1}px"></div>${cols}</div>`;
   if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}}
 
 /* ---------- popravek napovedi za današnjo odpornost ---------- */
@@ -452,6 +460,19 @@ function renderDay(){
   const A=anoms();
   $('an').innerHTML=`<h4>Anomalije</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.type==='hi'?'y':'r'}"></div><div><b>${fmtT(a.s)}–${fmtT(a.e)} · ${a.type==='hi'?'visok, vrh':'nizek, najnižja'} ${f1(a.ext)}</b>${a.lines.map(l=>`<p>${l}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Danes brez visokih (nad 10) in nizkih (pod 3,9) vrednosti.</div>`)}
 
+/* ---------- stolpec: dejansko proti pričakovanemu ---------- */
+function tddBar(i){
+  if(!i)return'';const sc=Math.max(i.e,i.a,1),W=280,x0=10,w=v=>Math.max(0,v/sc*W);
+  const wb=w(i.ba),wo=w(i.bo),eb=w(i.bs),ec=w(i.cu);
+  return`<svg viewBox="0 0 300 78" style="display:block;width:100%;height:auto;margin:2px 0 6px" role="img" aria-label="Dejanski inzulin proti pričakovanemu">
+  <rect x="${x0}" y="16" width="${wb.toFixed(1)}" height="26" rx="6" fill="#ffd75e" stroke="#2a2530" stroke-width="2.5"/>
+  <rect x="${(x0+wb).toFixed(1)}" y="16" width="${wo.toFixed(1)}" height="26" rx="6" fill="#8fd16f" stroke="#2a2530" stroke-width="2.5"/>
+  <rect x="${x0}" y="10" width="${eb.toFixed(1)}" height="38" rx="8" fill="none" stroke="#2a2530" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <rect x="${(x0+eb).toFixed(1)}" y="10" width="${ec.toFixed(1)}" height="38" rx="8" fill="none" stroke="#2a2530" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <text x="${x0}" y="66" font-size="11.5" font-weight="700" fill="#2a2530">dejansko ${f1(i.a)} E</text>
+  <text x="${x0+W}" y="66" font-size="11.5" font-weight="700" text-anchor="end" fill="#2a2530">črtkano ${f1(i.e)} E</text>
+  <text x="${x0}" y="8" font-size="10" fill="rgba(42,37,48,.7)">bazal</text>
+  <text x="${x0+W}" y="8" font-size="10" text-anchor="end" fill="rgba(42,37,48,.7)">bolus</text></svg>`}
 /* ---------- report ---------- */
 function reportHtml(){
   if(!D)return'Ni podatkov. Odpri nastavitve (⚙︎) in dodaj žeton.';
@@ -459,12 +480,12 @@ function reportHtml(){
   if(p!=null){const wk=DAYS.filter(d=>!d.today&&d.pct!=null).map(d=>d.pct),avg=wk.length>=3?Math.round(wk.reduce((a,b)=>a+b,0)/wk.length):null;
     L.push(`Danes si ${Math.abs(p)<5?'približno kot običajno':sgn(p)+' % bolj '+(p>0?'odporna':'občutljiva')}${avg!=null?` (povprečje preteklih dni: ${sgn(avg)} %)`:''}.`)}
   else L.push('Za oceno občutljivosti je še premalo podatkov.');
-  if(TODAY.info)L.push(`Zadnjih 24 h: ${f1(TODAY.info.a)} E dejansko, ${f1(TODAY.info.e)} E po profilu in ICR.`);
+  if(TODAY.info&&(TODAY.info.xi>0||TODAY.info.xc>0))L.push(`Izločeno iz računa: ${f1(TODAY.info.xi)} E bolusa brez obroka pred hipoglikemijo in ${f1(TODAY.info.xc)} E hitrih ogljikovih hidratov za hipo.`);
   if(D.fc&&D.fc.length&&adjG()!==1){const n=Math.min(...D.fc.slice(0,37)),a=Math.min(...adjFc().slice(0,37));if(Math.abs(n-a)/K>=.5)L.push(`Loop napoveduje najnižjo ${f1(n/K)} v 3 h, s tvojo današnjo ${p>0?'odpornostjo':'občutljivostjo'} približno ${f1(a/K)}.`)}
   const A=anoms(),hi=A.filter(a=>a.type==='hi').length,lo=A.filter(a=>a.type==='lo').length;
   L.push(`Visokih: ${hi}, nizkih: ${lo}.`);
   A.slice(0,2).forEach(a=>L.push(`${fmtT(a.s)}: ${a.lines[0]}`));
-  return L.map(esc).join('<br>')}
+  return tddBar(TODAY.info)+L.map(esc).join('<br>')}
 function bolHtml(){
   if(!FD.folders.length)return'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.';
   const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a)),n=FD.folders.reduce((s,f)=>s+f.logs.length,0);
@@ -487,7 +508,7 @@ async function load(){
   try{const iso=new Date(Date.now()-26*36e5).toISOString();
     const[en,ds,tr,site,pr]=await Promise.all([q('/api/v1/entries.json?count=600'),q('/api/v1/devicestatus.json?count=320'),q('/api/v1/treatments.json?find[created_at][$gte]='+iso+'&count=1500'),q('/api/v1/treatments.json?find[eventType]=Site%20Change&count=1').catch(()=>[]),PROF?Promise.resolve(null):q('/api/v1/profile.json').catch(()=>null)]);
     if(pr&&!PROF)PROF=parseProf(pr);
-    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1);refresh();loadWeek();pendingCurves();fillDays()
+    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);refresh();loadWeek();pendingCurves();fillDays()
   }catch(e){$('reptxt').textContent='Povezava z Nightscoutom ni uspela ('+e.message+'). Preveri naslov in žeton.'}
 }
 function demo(){
@@ -540,8 +561,8 @@ async function importHist(days){
   if(!PROF){try{PROF=parseProf(await q('/api/v1/profile.json'))}catch(e){}}
   H.E.sort((a,b)=>a.mills-b.mills);H.ds.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
   out.textContent='Računam …';await sleep(30);
-  H.tl=buildTL(H.tr,PROF,dayMs(days),Date.now());
-  for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]={pct:r.pct,n:r.n,v:3,i:tlInfo(r)}}
+  H.tl=buildTL(H.tr,PROF,dayMs(days),Date.now(),H.E);
+  for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)}}
   try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(e){}
   buildDays();renderBars();
   const bt=backtest(H);try{localStorage.setItem(BKEY,JSON.stringify(bt))}catch(e){}
@@ -755,7 +776,7 @@ document.addEventListener('click',e=>{
   const bc=e.target.closest('.bc[data-d]');
   if(bc){const d=DAYS[+bc.dataset.d];if(!d)return;
     const dn=new Date(d.ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
-    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<5?'kot pričakovano':d.pct>0?'večja odpornost':'večja občutljivost'}`}</b></p>${d.i?`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (bazal ${f1(d.i.ba)} + bolusi ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<5?'kot pričakovano':d.pct>0?'večja odpornost':'večja občutljivost'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (bazal ${f1(d.i.ba)} + bolusi ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='open'){FV.id=b.dataset.id;FV.filter='all';go('food');const f=curF();if(f)fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
   else if(a==='fg'){FV.g=b.dataset.g;renderList()}
@@ -805,7 +826,7 @@ let HL=null;
 function haptic(){try{if(navigator.vibrate&&navigator.vibrate(14))return}catch(e){}
   try{if(!HL){HL=document.createElement('label');HL.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';HL.innerHTML='<input type="checkbox" switch>';document.body.appendChild(HL)}HL.click()}catch(e){}}
 (function(){let last=-1;const sc=$('bars');
- sc.addEventListener('scroll',()=>{const cs=sc.querySelectorAll('.bc');if(!cs.length)return;const w=cs[0].offsetWidth||72,c=Math.round((sc.scrollLeft+sc.clientWidth/2)/w);
-  if(c!==last){if(last!==-1)haptic();last=c}},{passive:true})})();
+ const tick=()=>{const cs=sc.querySelectorAll('.bc');if(!cs.length)return;const w=cs[0].offsetWidth||72,c=Math.round((sc.scrollLeft+sc.clientWidth/2)/w);if(c!==last){if(last!==-1)haptic();last=c}};
+ sc.addEventListener('scroll',tick,{passive:true});sc.addEventListener('touchmove',tick,{passive:true});sc.addEventListener('touchstart',tick,{passive:true})})();
 buildDays();drawHome();load();setInterval(load,60000);
 </script></body></html>
