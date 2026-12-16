@@ -211,8 +211,16 @@ body::after{display:none}
   <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
  </div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
- <button class="w wide" id="monthw" data-go="day"></button>
+ <button class="w wide" id="monthw" data-go="cyc"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
+</main>
+
+<main id="s-cyc" class="scr">
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Cikel in odpornost</div><span style="width:46px;flex:none"></span></div>
+ <div class="w gbox" id="cy1"></div>
+ <div class="w gbox" id="cy2"></div>
+ <div class="dgb" style="margin:0 0 12px"><button data-cyc="edit">Dnevi menstruacije</button><button data-cyc="load">Naloži zgodovino</button></div>
+ <div id="cyst" style="text-align:center;opacity:.7;font-size:13px;margin-bottom:20px"></div>
 </main>
 
 <main id="s-day" class="scr">
@@ -361,7 +369,7 @@ function renderBars(){
   for(const sg of segs)for(const p of sg)svg+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="8" fill="#fff" stroke="#2a2530" stroke-width="3"/>`;
   svg+='</svg>';
   const cols=DAYS.map((d,k)=>{const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
-    return`<button class="bc${d.today?' td':''}" data-d="${k}" style="height:${H}px;width:${CW}px!important"><div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
+    return`<button class="bc${d.today?' td':''}" data-d="${k}" style="height:${H}px;width:${CW}px!important"><div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small>${isPer(d.ms)?'<i style="display:block;width:10px;height:10px;margin:4px auto 0;border-radius:50%;background:#f0566e;border:2px solid #2a2530"></i>':''}</div></button>`}).join('');
   const sc=$('bars');
   sc.innerHTML=`<div class="bin" style="height:${H}px;width:${Wd}px;padding:0"><div style="position:absolute;left:0;top:0;width:${Wd}px;height:${ch}px">${bg}</div>${svg}<div style="position:sticky;left:0;width:0;height:${ch}px;z-index:2">${lab}</div><div style="width:${PAD}px;flex:none"></div>${cols}</div>`;
   if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}
@@ -578,6 +586,77 @@ function icrSuggest(avg){
   const cur=profVal(PROF.icr,Date.now()),nw=Math.round(cur/(avg>0?1.1:.9)*2)/2;
   return{cur,nw,more:avg>0}}
 
+
+/* ---------- cikel ---------- */
+const CKEY='interpret-cycle';let CYC=[];
+try{CYC=JSON.parse(localStorage.getItem(CKEY)||'[]')||[]}catch(e){}
+function cycText(){return CYC.map(r=>{const d=new Date(r.s);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()+' '+r.n}).join('\n')}
+function parseCyc(t){const out=[],now=Date.now();
+  for(const ln of t.split('\n')){const m=ln.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*\.?\s*(\d{4})?\s*[,;:\-–]?\s*(\d{1,2})?/);if(!m)continue;
+    const dd=+m[1],mm=+m[2];if(dd<1||dd>31||mm<1||mm>12)continue;
+    let y=m[3]?+m[3]:new Date().getFullYear(),d=new Date(y,mm-1,dd);
+    if(!m[3]&&d.getTime()>now+864e5)d=new Date(y-1,mm-1,dd);
+    out.push({s:d.getTime(),n:Math.max(1,Math.min(14,+m[4]||5))})}
+  return out.sort((a,b)=>a.s-b.s)}
+const isPer=ms=>CYC.some(r=>ms>=r.s&&ms<r.s+r.n*864e5-36e5);
+function cycDay(ms){let st=null;for(const r of CYC)if(r.s<=ms+36e5)st=r.s;return st==null?null:Math.round((ms-st)/864e5)+1}
+function allPct(){const m=new Map();
+  for(const k in DC){const c=DC[k];if(c&&c.v===4&&c.pct!=null){const p=k.split('-');m.set(k,{ms:new Date(+p[0],+p[1]-1,+p[2]).getTime(),pct:c.pct})}}
+  for(const d of DAYS)if(d.pct!=null)m.set(dkey(d.ms),{ms:d.ms,pct:d.pct});
+  return[...m.values()].sort((a,b)=>a.ms-b.ms)}
+function renderCyc(){
+  const P=allPct(),n=1;
+  if(P.length<2){$('cy1').innerHTML='<h4>Odpornost skozi čas</h4><p>Še ni dovolj dni. Pritisni »Naloži zgodovino«.</p>';$('cy2').innerHTML='';return}
+  const first=Math.min(P[0].ms,CYC.length?CYC[0].s:P[0].ms),last=dayStart(Date.now()),days=Math.round((last-first)/864e5)+1,DW=9,PADL=6,Wd=PADL*2+days*DW,Hh=240,Z=Hh/2-6,U=(Z-12)/3.5,Y=p=>Z-yU(Math.max(-70,Math.min(70,p)))*U;
+  const X=ms=>PADL+Math.round((ms-first)/864e5)*DW+DW/2;
+  let g=`<svg width="${Wd}" height="${Hh}" style="display:block;width:${Wd}px;max-width:none;height:${Hh}px">`;
+  for(const u of[-2.5,-1.5,-.5,.5,1.5,2.5])g+=`<line x1="0" x2="${Wd}" y1="${Z-u*U}" y2="${Z-u*U}" stroke="rgba(42,37,48,.12)" stroke-dasharray="4 4"/>`;
+  g+=`<rect x="0" y="${Z-.5*U}" width="${Wd}" height="${U}" fill="rgba(255,255,255,.6)"/>`;
+  for(let k=0;k<days;k++){const ms=first+k*864e5,d=new Date(ms);
+    if(isPer(ms))g+=`<rect x="${PADL+k*DW}" y="4" width="${DW}" height="${Hh-30}" fill="rgba(240,90,110,.38)"/>`;
+    if(d.getDate()===1)g+=`<line x1="${PADL+k*DW}" x2="${PADL+k*DW}" y1="4" y2="${Hh-16}" stroke="rgba(42,37,48,.3)"/><text x="${PADL+k*DW+3}" y="${Hh-4}" font-size="11" font-weight="700" fill="rgba(42,37,48,.7)">${['jan','feb','mar','apr','maj','jun','jul','avg','sep','okt','nov','dec'][d.getMonth()]}</text>`}
+  g+=`<line x1="0" x2="${Wd}" y1="${Z}" y2="${Z}" stroke="#2a2530" stroke-width="2.5"/>`;
+  let seg=[];const flush=()=>{if(seg.length>1)g+=`<path d="M${seg.join('L')}" fill="none" stroke="#2a2530" stroke-width="2.6" stroke-dasharray="1 6" stroke-linecap="round" stroke-linejoin="round"/>`;seg=[]};
+  let prev=null;for(const p of P){if(prev!=null&&p.ms-prev>864e5*1.5)flush();seg.push(X(p.ms).toFixed(1)+','+Y(p.pct).toFixed(1));prev=p.ms}flush();
+  for(const p of P)g+=`<circle cx="${X(p.ms).toFixed(1)}" cy="${Y(p.pct).toFixed(1)}" r="3.4" fill="#fff" stroke="#2a2530" stroke-width="2"/>`;
+  g+='</svg>';
+  const lab=[[2.5+.5,3],[2,2],[1,1],[0,0],[-1,-1],[-2,-2],[-3,-3]].map(([u,l])=>`<div style="position:absolute;left:0;top:${Z-(l)*U-8}px;font-size:12px;font-weight:900;opacity:.55">${l>0?'+'+l:l<0?'−'+(-l):0}</div>`).join('');
+  $('cy1').innerHTML=`<h4>Odpornost skozi čas</h4><div style="display:flex;gap:4px"><div style="position:relative;width:20px;flex:none;height:${Hh}px">${lab}</div><div id="cyscroll" style="overflow-x:auto;flex:1;min-width:0;-webkit-overflow-scrolling:touch;touch-action:pan-x">${g}</div></div><p style="font-size:13px;opacity:.7;margin:6px 0 0">Rdeči stolpci: dnevi menstruacije. ${CYC.length?'':'Dodaj jih z gumbom spodaj.'}</p>`;
+  const sc=$('cyscroll');if(sc)sc.scrollLeft=sc.scrollWidth;
+  // po dnevu cikla
+  const bins=[[1,7,'1–7'],[8,14,'8–14'],[15,21,'15–21'],[22,28,'22–28'],[29,999,'29+']].map(([a,b,l])=>({l,v:[]}));
+  const lim=[[1,7],[8,14],[15,21],[22,28],[29,999]];
+  for(const p of P){const c=cycDay(p.ms);if(c==null)continue;const i=lim.findIndex(([a,b])=>c>=a&&c<=b);if(i>=0)bins[i].v.push(p.pct)}
+  if(!CYC.length){$('cy2').innerHTML='<h4>Po dnevu cikla</h4><p>Vnesi dneve menstruacije, da se izračuna povprečje po fazah cikla.</p>';return}
+  const BW=300,BH=190,bz=BH/2-6,bu=(bz-26)/3.5;
+  let b=`<svg viewBox="0 0 ${BW} ${BH}" style="display:block;width:100%;height:auto"><line x1="0" x2="${BW}" y1="${bz}" y2="${bz}" stroke="#2a2530" stroke-width="2.5"/>`;
+  let best=null;
+  bins.forEach((o,i)=>{const cx=30+i*60,m=o.v.length?Math.round(o.v.reduce((a,c)=>a+c,0)/o.v.length):null;
+    if(m!=null){if(o.v.length>=3&&(best==null||m>best.m))best={m,l:o.l,n:o.v.length};
+      const u=yU(m),h=Math.max(3,Math.abs(u)*bu),up=m>=0;
+      b+=`<rect x="${cx-18}" y="${up?bz-h:bz}" width="36" height="${h}" rx="8" fill="${up?'#e8a06a':'#9c8bdc'}" stroke="#2a2530" stroke-width="3"/><text x="${cx}" y="${up?bz-h-5:bz+h+14}" font-size="12" font-weight="800" text-anchor="middle" fill="#2a2530">${sgn(m)}</text>`}
+    b+=`<text x="${cx}" y="${BH-14}" font-size="12" font-weight="800" text-anchor="middle" fill="#2a2530">${o.l}</text><text x="${cx}" y="${BH-2}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.6)">${o.v.length} dni</text>`});
+  b+='</svg>';
+  $('cy2').innerHTML=`<h4>Povprečje po dnevu cikla</h4>${b}<p style="margin:6px 0 0">${best&&best.m>=5?`Najbolj odporna: dnevi ${best.l} cikla (${sgn(best.m)} %, ${best.n} dni).`:'Za zdaj ni jasne faze z večjo odpornostjo.'}</p>`}
+async function loadLong(){
+  if(!S.token||!PROF||FWB){$('cyst').textContent=!PROF?'Najprej odpri začetni zaslon, da se naloži profil.':'Nalaganje že teče.';return}
+  FWB=true;let miss=0,done=0;
+  try{for(let i=NDAYS;i<=220;i++){const ms=dayMs(i),to=dayMs(i-1),k=dkey(ms);
+      if(DC[k]&&DC[k].v===4){if(DC[k].n===0&&DC[k].pct==null){miss++;if(miss>=21)break}else miss=0;continue}
+      $('cyst').textContent=`Nalagam dan ${i} …`;
+      const iso=x=>new Date(x).toISOString();
+      try{const tr=await q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=2000`);
+        const en=(await getEntries(ms,to+4*36e5)).filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills);
+        const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)};done++;
+        if(r.pct==null)miss++;else miss=0;
+        if(done%5===0){try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}if(SCR==='cyc')renderCyc()}
+        if(miss>=21)break}catch(x){break}}
+  }finally{FWB=false;try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){};$('cyst').textContent=`Naloženo (${done} novih dni).`;if(SCR==='cyc')renderCyc()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cyc]');if(!b)return;
+  if(b.dataset.cyc==='load')loadLong();
+  else if(b.dataset.cyc==='edit')openSheet(`<h3>Dnevi menstruacije</h3><p style="opacity:.7;font-size:14px">Ena vrstica na menstruacijo: datum začetka in število dni, npr. <b>15.10. 3</b>. Podatki ostanejo samo v tvojem telefonu.</p><textarea id="cyta" rows="8" style="width:100%;font:inherit;font-size:16px;padding:10px;border:3px solid #2a2530;border-radius:16px;box-sizing:border-box">${cycText()}</textarea><div class="row"><button class="go" data-cyc="save">Shrani</button></div>`);
+  else if(b.dataset.cyc==='save'){CYC=parseCyc($('cyta').value);try{localStorage.setItem(CKEY,JSON.stringify(CYC))}catch(x){}closeSheet();renderCyc();renderBars()}});
+
 /* ---------- domov ---------- */
 function drawHome(){
   drawWeek();
@@ -670,7 +749,7 @@ async function loadWeek(){
 /* ---------- navigacija ---------- */
 function show(n){SCR=n;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+n));
   $('fab').style.display=n==='food'?'block':'none';
-  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();
+  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();
   const el=$('s-'+n);if(el)el.scrollTop=0}
 const go=n=>{NAV.push(n);show(n)};
 const back=()=>{if(NAV.length>1)NAV.pop();show(NAV[NAV.length-1])};
