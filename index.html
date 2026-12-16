@@ -389,19 +389,28 @@ function monthHtml(){
   return`<h4>Trend 30 dni</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${sgn(avg)} %</span><span style="opacity:.7">${Math.abs(avg)<5?'kot pričakovano':(avg>0?'odpornost':'občutljivost')+' (stopnja '+sgn(lv)+')'} · ${v.length} dni</span></div>${g}</svg>`}
 
 /* ---------- popravek napovedi za današnjo odpornost ---------- */
-function adjG(){const p=TODAY.pct;if(p==null||!D)return 1;const t=Date.now();
+let CANR=null;
+function adjG(){const p=TODAY.pct;if(p==null||!D)return 1;if(CANR&&CANR.fail)return 1;const t=Date.now();
   if(D.raw.tr.some(x=>x.carbs>0&&t-ts(x)<240*6e4)||(D.cob||0)>1)return 1;
   return gOf(p)}
-function adjFc(){const f=D.fc||[],g=adjG();if(g===1||!f.length)return f;return f.map(v=>f[0]+g*(v-f[0]))}
+function phantomFc(f,t0){ // Loop šteje inzulin, ki verjetno ni bil dostavljen: dodaj učinek, ki ga ne bo
+  if(!PROF||!f.length)return f;const now=Date.now(),isf=(PROF.isf&&PROF.isf.length?profVal(PROF.isf,now):2.5)*K;
+  const r=h=>{const x=Math.max(0,Math.min(1,h/6));return 3*x*x-2*x*x*x};
+  const doses=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&ts(x)>=t0-6e4).map(x=>({t:ts(x),u:+x.insulin}));
+  const temps=D.raw.tr.filter(x=>x.eventType==='Temp Basal'&&(x.rate!=null)&&ts(x)>=t0).map(x=>({t:ts(x),d:(x.duration!=null?+x.duration:30)/60,x:Math.max(0,+x.rate-profVal(PROF.basal,ts(x)))*((x.duration!=null?+x.duration:30)/60)}));
+  for(const x of temps)if(x.x>0)doses.push({t:x.t+x.d*18e5,u:x.x});
+  return f.map((v,k)=>{let a=0;for(const d of doses){const h0=Math.max(0,(now-d.t)/36e5);a+=d.u*(r(h0+k/12)-r(h0))}return v+isf*a})}
+function adjFc(){const f=D.fc||[];if(CANR&&CANR.fail)return phantomFc(f,CANR.fail.t);const g=adjG();if(g===1||!f.length)return f;return f.map(v=>f[0]+g*(v-f[0]))}
 /* ---------- semaforji ---------- */
 function signals(){
+  CANR=cannula();
   const g=D.mmol,f=adjFc(),m=a=>f.length?Math.min(...f.slice(0,a)):g*K,M=a=>f.length?Math.max(...f.slice(0,a)):g*K;
   const m120=m(25)/K,mAll=m(f.length||1)/K,pk60=M(13)/K;
   const rec=D.raw.E.filter(e=>e.mills>=Date.now()-20*6e4),slope=rec.length>=3?(rec[rec.length-1].sgv-rec[0].sgv)/K:0;
-  const rising=pk60>g+.3||slope>.4,adj=adjG()!==1;
+  const rising=pk60>g+.3||slope>.4,fl=!!(CANR&&CANR.fail),adj=fl||adjG()!==1;
   const ex=[],sl=[],me=[];let e='g',s='g',r='g';
   const up=(cur,n)=>n==='r'||(n==='y'&&cur==='g')?n:cur;
-  const nt=adj?' (napoved popravljena za tvojo današnjo občutljivost)':'';
+  const nt=fl?' (napoved popravljena: Loop šteje inzulin, ki verjetno ni bil dostavljen)':adj?' (napoved popravljena za tvojo današnjo občutljivost)':'';
   if(g<5||m120<4){e=up(e,'r');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}.`)}
   else if(g<6.5||m120<5.5){e=up(e,'y');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}. Za začetek telovadbe je malo nizka.`)}
   if(g>14){e=up(e,'y');ex.push('Glukoza je visoka. Preveri ketone.')}
@@ -415,7 +424,7 @@ function signals(){
   else if(g<3.9){r='y';me.push(`Glukoza ${f1(g)} mmol/l je nizka. Najprej jo popravi.`)}
   else if(pk60>10){r='y';me.push(`V ciljnem območju (${f1(g)} mmol/l), a napoved gre čez 10 (vrh ~${f1(pk60)} mmol/l).`)}
   else me.push(`V ciljnem območju (${f1(g)} mmol/l) in brez napovedanega dviga. Lahko ješ.`);
-  return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me},ca:cannula()}
+  return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me},ca:CANR}
 }
 
 /* ---------- anomalije ---------- */
@@ -701,7 +710,7 @@ function cannula(){
     const txt=`Bolus ${f1(b.u)} E ob ${fm(b.t)}: običajno ti glukoza po taki dozi pade za ~${f1(-exp)} mmol/l v ${Math.round(el)} min, zdaj je ${act<=0?'padla':'zrasla'} za ${f1(Math.abs(act))} mmol/l.`;
     if(exp<-.8&&act>exp*.3&&sl>=-.1){
       const bad=el>=60||act>0;
-      return{c:bad?'r':'y',t:'Kanila',info,r:[txt,bad?'Možna težava s kanilo ali črpalko. Preveri mesto, ketone in razmisli o menjavi.':'Pozorno spremljaj. Če v naslednjih 20 min ne začne padati, je mogoča težava s kanilo.']}}
+      return{c:bad?'r':'y',t:'Kanila',info,fail:bad?{t:b.t}:null,r:[txt,bad?'Možna težava s kanilo ali črpalko. Preveri mesto, ketone in razmisli o menjavi.':'Pozorno spremljaj. Če v naslednjih 20 min ne začne padati, je mogoča težava s kanilo.']}}
     return{c:'g',t:'Kanila',info,r:[txt,'Inzulin deluje kot običajno.']}}
   return{c:'g',t:'Kanila',r:[`Zadnjih 150 min ni bilo bolusa ≥2 E brez hrane, ki bi ga lahko ocenila. Običajni padec: ~${f1(-mr.m)} mmol/l na enoto v 40 min (${mr.n} primerov).`]}}
 
