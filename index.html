@@ -207,6 +207,7 @@ body::after{display:none}
    <button class="w sem" data-k="ex"><div class="o n" id="o-ex"></div>telovadba</button>
    <button class="w sem" data-k="me"><div class="o n" id="o-me"></div>obrok</button>
    <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
+   <button class="w sem" data-k="ca"><div class="o n" id="o-ca"></div>kanila</button>
   </div>
   <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
  </div>
@@ -413,7 +414,7 @@ function signals(){
   else if(g<3.9){r='y';me.push(`Glukoza ${f1(g)} mmol/l je nizka. Najprej jo popravi.`)}
   else if(pk60>10){r='y';me.push(`V ciljnem območju (${f1(g)} mmol/l), a napoved gre čez 10 (vrh ~${f1(pk60)} mmol/l).`)}
   else me.push(`V ciljnem območju (${f1(g)} mmol/l) in brez napovedanega dviga. Lahko ješ.`);
-  return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me}}
+  return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me},ca:cannula()}
 }
 
 /* ---------- anomalije ---------- */
@@ -657,12 +658,51 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cyc]');if(
   else if(b.dataset.cyc==='edit')openSheet(`<h3>Dnevi menstruacije</h3><p style="opacity:.7;font-size:14px">Ena vrstica na menstruacijo: datum začetka in število dni, npr. <b>15.10. 3</b>. Podatki ostanejo samo v tvojem telefonu.</p><textarea id="cyta" rows="8" style="width:100%;font:inherit;font-size:16px;padding:10px;border:3px solid #2a2530;border-radius:16px;box-sizing:border-box">${cycText()}</textarea><div class="row"><button class="go" data-cyc="save">Shrani</button></div>`);
   else if(b.dataset.cyc==='save'){CYC=parseCyc($('cyta').value);try{localStorage.setItem(CKEY,JSON.stringify(CYC))}catch(x){}closeSheet();renderCyc();renderBars()}});
 
+
+/* ---------- kanila: ali inzulin deluje ---------- */
+let RESP={};const RKEY='interpret-resp';
+try{RESP=JSON.parse(localStorage.getItem(RKEY)||'{}')||{}}catch(e){}
+function learnResp(tr,E){
+  if(!E||!E.length)return;const now=Date.now(),carbs=tr.filter(x=>x.carbs>0).map(ts).filter(isFinite);
+  const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0).map(x=>({t:ts(x),u:+x.insulin,a:!!x.automatic})).filter(x=>isFinite(x.t));
+  for(const b of bol){
+    if(b.a||b.u<2||b.t+50*6e4>now||RESP[b.t])continue;
+    if(carbs.some(c=>c>=b.t-180*6e4&&c<=b.t+90*6e4))continue;
+    if(bol.some(o=>o!==b&&!o.a&&o.u>=1&&Math.abs(o.t-b.t)<60*6e4))continue;
+    const g0=gAt(E,b.t),g40=gAt(E,b.t+40*6e4),gp=gAt(E,b.t-15*6e4);
+    if(g0==null||g40==null||gp==null)continue;
+    if(g0/K<6||(g0-gp)/K>.5)continue; // dovolj visoko in ne raste
+    RESP[b.t]={u:b.u,d:+((g40-g0)/K/b.u).toFixed(2)}}
+  const cut=now-120*864e5;for(const k in RESP)if(+k<cut)delete RESP[k];
+  try{if(!(D&&D.demo))localStorage.setItem(RKEY,JSON.stringify(RESP))}catch(e){}}
+function medResp(){const a=Object.values(RESP).map(r=>r.d).sort((x,y)=>x-y);return a.length>=5?{m:a[a.length>>1],n:a.length}:{m:null,n:a.length}}
+function cannula(){
+  const none=(t)=>({c:'n',t:'Kanila',r:[t]});
+  if(!D||!D.raw)return none('Ni podatkov.');
+  const now=Date.now(),E=D.raw.E,tr=D.raw.tr,mr=medResp();
+  if(mr.m==null||mr.m>-.15)return none(`Še se učim, kako hitro ti pade sladkor po bolusu (${mr.n} primerov, potrebnih 5).`);
+  const carbs=tr.filter(x=>x.carbs>0).map(ts).filter(isFinite);
+  const bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=2).map(x=>({t:ts(x),u:+x.insulin})).filter(x=>isFinite(x.t)&&now-x.t>=30*6e4&&now-x.t<=150*6e4).sort((a,b)=>b.t-a.t);
+  for(const b of bs){
+    if(carbs.some(c=>c>=b.t-30*6e4&&c<=now))continue; // hrana zamegli sliko
+    const g0=gAt(E,b.t);if(g0==null)continue;
+    const el=(now-b.t)/6e4,gn=gAt(E,now);if(gn==null)continue;
+    const f=Math.min(1,el/40),exp=mr.m*b.u*f,act=(gn-g0)/K;
+    const lows=E.filter(e=>e.mills>=now-15*6e4);const sl=lows.length>=2?(lows[lows.length-1].sgv-lows[0].sgv)/K:0;
+    const fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+    const txt=`Bolus ${f1(b.u)} E ob ${fm(b.t)}: običajno ti glukoza po taki dozi pade za ~${f1(-exp)} mmol/l v ${Math.round(el)} min, zdaj je ${act<=0?'padla':'zrasla'} za ${f1(Math.abs(act))} mmol/l.`;
+    if(exp<-.8&&act>exp*.3&&sl>=-.1){
+      const bad=el>=60||act>0;
+      return{c:bad?'r':'y',t:'Kanila',r:[txt,bad?'Možna težava s kanilo ali črpalko. Preveri mesto, ketone in razmisli o menjavi.':'Pozorno spremljaj. Če v naslednjih 20 min ne začne padati, je mogoča težava s kanilo.']}}
+    return{c:'g',t:'Kanila',r:[txt,'Inzulin deluje kot običajno.']}}
+  return{c:'g',t:'Kanila',r:[`Zadnjih 150 min ni bilo bolusa ≥2 E brez hrane, ki bi ga lahko ocenila. Običajni padec: ~${f1(-mr.m)} mmol/l na enoto v 40 min (${mr.n} primerov).`]}}
+
 /* ---------- domov ---------- */
 function drawHome(){
   drawWeek();
   $('demob').style.display=D&&D.demo?'block':'none';
   if(D){const r=D.demo?D.demo.today:(D.tl?tlPct(D.tl,Date.now()-24*36e5,Date.now(),6):{pct:null,n:0});TODAY.pct=r.pct;TODAY.n=r.n;TODAY.info=tlInfo(r);
-    SIG=signals();for(const k of['ex','sl','me'])$('o-'+k).className='o '+SIG[k].c;
+    SIG=signals();for(const k of['ex','sl','me','ca'])$('o-'+k).className='o '+SIG[k].c;
     $('mini').innerHTML=miniSVG()}
   buildDays();const p=TODAY.pct;
   $('pbig').textContent=p==null?'—':sgn(p)+' %';
@@ -674,7 +714,7 @@ async function load(){
   try{const iso=new Date(Date.now()-26*36e5).toISOString();
     const[en,ds,tr,site,pr]=await Promise.all([q('/api/v1/entries.json?count=600'),q('/api/v1/devicestatus.json?count=320'),q('/api/v1/treatments.json?find[created_at][$gte]='+iso+'&count=1500'),q('/api/v1/treatments.json?find[eventType]=Site%20Change&count=1').catch(()=>[]),PROF?Promise.resolve(null):q('/api/v1/profile.json').catch(()=>null)]);
     if(pr&&!PROF)PROF=parseProf(pr);
-    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);analyzeMeals();refresh();loadWeek();pendingCurves();fillDays()
+    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);analyzeMeals();try{learnResp(D.raw.tr,D.raw.E)}catch(e){}refresh();loadWeek();pendingCurves();fillDays()
   }catch(e){$('reptxt').textContent='Povezava z Nightscoutom ni uspela ('+e.message+'). Preveri naslov in žeton.'}
 }
 function demo(){
@@ -727,6 +767,7 @@ async function importHist(days){
   if(!PROF){try{PROF=parseProf(await q('/api/v1/profile.json'))}catch(e){}}
   H.E.sort((a,b)=>a.mills-b.mills);H.ds.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
   out.textContent='Računam …';await sleep(30);
+  try{learnResp(H.tr,H.E)}catch(e){}
   H.tl=buildTL(H.tr,PROF,dayMs(days),Date.now(),H.E);
   for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)}}
   try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(e){}
