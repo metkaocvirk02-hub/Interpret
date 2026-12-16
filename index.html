@@ -278,6 +278,9 @@ function prep(en,ds,tr,site){
   ds=ds.filter(d=>d.loop&&d.loop.predicted&&d.loop.predicted.values).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
   return{E,ds,tr,site}
 }
+function isRescue(t,c,E){ // korekcija: do 30 g ogljikovih hidratov, ko glukoza pada ali je že nizka
+  if(!E||!E.length||!(c<=30))return false;const g=gAt(E,t);if(g==null)return false;const gp=gAt(E,t-20*6e4);
+  return g<=4.4*K||(g<=6.5*K&&gp!=null&&(g-gp)/K<=-.5)}
 function gAt(E,ms){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<ms)lo=m+1;else hi=m}let b=null,bd=1e9;for(const i of[lo-1,lo]){const e=E[i];if(e){const d=Math.abs(e.mills-ms);if(d<bd){bd=d;b=e}}}return b&&bd<=150000?b.sgv:null}
 const sens=(d,w)=>sensRange(d,Date.now()-w*36e5,Infinity);
 function sensRange(d,from,to){
@@ -321,7 +324,7 @@ function buildTL(tr,prof,t0,t1,E){
       if(hasE&&!x.automatic&&x.insulin>=1&&!carbsT.some(c=>c>=t-45*6e4&&c<=t+30*6e4)){const lo=minG(E,t,t+4*36e5);if(lo!=null&&lo<3.9*K){xi[i]+=+x.insulin;continue}}
       bol[i]+=+x.insulin*(1-flW(t))}
     if(x.carbs>0){const u=x.carbs/profVal(prof.icr,t);
-      if(hasE&&x.carbs<=24){const g=gAt(E,t);if(g!=null&&g<=4.4*K){xc[i]+=u;continue}}
+      if(hasE&&isRescue(t,x.carbs,E)){xc[i]+=u;continue}
       cu[i]+=u}}
   const pf=a=>{const p=new Float64Array(n+1);for(let i=0;i<n;i++)p[i+1]=p[i]+a[i];return p};
   return{t0,n,P:{sch:pf(sch),act:pf(act),bol:pf(bol),cu:pf(cu),xi:pf(xi),xc:pf(xc)}}}
@@ -581,17 +584,13 @@ function analyzeMeals(){
   if(!D||!PROF||!PROF.isf||!PROF.isf.length)return;
   const E=D.raw.E,tr=D.raw.tr,now=Date.now(),res={};
   const dsT=D.raw.ds||[];
-  const carbs=tr.filter(x=>x.carbs>=25).map(x=>({t:ts(x),c:+x.carbs})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
+  const carbs=tr.filter(x=>x.carbs>=5).map(x=>({t:ts(x),c:+x.carbs})).filter(x=>isFinite(x.t)&&!isRescue(x.t,x.c,E)).sort((a,b)=>a.t-b.t);
   for(const m of carbs){
     if(m.t+HORIZON+10*6e4>now)continue;
     if(tr.some(x=>x.carbs>0&&ts(x)!==m.t&&Math.abs(ts(x)-m.t)<HORIZON))continue;
-    const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=.5&&ts(x)>=m.t-45*6e4&&ts(x)<=m.t+30*6e4).map(ts);
+    const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=.5&&ts(x)>=m.t-20*6e4&&ts(x)<=m.t+20*6e4).map(ts);
     if(!bol.length)continue;
-    const g0=gAt(E,m.t),gp=gAt(E,m.t-20*6e4);
-    if(g0==null||g0<6*K)continue; // pri nizki ali padajoči glukozi je to korekcija hipoglikemije, ne obrok
-    if(gp!=null&&(g0-gp)/K<-.6)continue;
-    const bu=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>0&&ts(x)>=m.t-45*6e4&&ts(x)<=m.t+30*6e4).reduce((a,x)=>a+ +x.insulin,0);
-    if(bu<.5*m.c/profVal(PROF.icr,m.t))continue; // bolus je bistveno manjši od polnega: delna korekcija, ne obrok
+    const g0=gAt(E,m.t);if(g0==null)continue;
     const ft=Math.max(m.t,...bol)+5*6e4;
     const f=dsT.find(d=>{const s=Date.parse(d.loop.predicted.startDate);return s>=ft&&s<=ft+15*6e4});
     if(!f)continue;
@@ -1080,7 +1079,8 @@ function mini(l){const p=resample(l);if(!p)return`<div class="mini" style="displ
 
 const tPart=l=>l.off==null||!l.bolus?'':Math.abs(l.off)<2?'ob jedi':l.off<0?`${-l.off} min pred jedjo`:`${l.off} min po jedi`;
 const timing=l=>tPart(l)?' · '+tPart(l):'';
-const icr=l=>l.bolus>0&&l.carbs>0?`1:${Math.round(l.carbs/l.bolus)}`:'';
+const tot=l=>(l.bolus||0)+(l.iob||0);
+const icr=l=>l.bolus>0&&l.carbs>0?`1:${Math.round(l.carbs/tot(l))}`:'';
 const elig=l=>{const m=metrics(l);return m&&l.bolus>0&&!l.excl?m:null};
 function bestOf(ls){const c=ls.map(l=>[l,elig(l)]).filter(x=>x[1]);if(!c.length)return null;
   const nl=c.filter(x=>!x[1].low),pool=nl.length?nl:c;pool.sort((a,b)=>a[1].rise-b[1].rise||a[1].peak-b[1].peak);return pool[0]}
@@ -1089,7 +1089,7 @@ function strategyHtml(sl,all){
   const b=bestOf(sl),n=sl.filter(l=>metrics(l)).length;
   if(!b)return h+`<p>${all.length?'Za strategijo je potreben vsaj en vnos z odmerkom in končano krivuljo.':'Še ni vnosov.'}</p>`;
   const[l,m]=b;
-  h+=`<p class="big">Najbolje se je odneslo: ${f1(l.bolus)} E za ${Math.round(l.carbs)} g${icr(l)?` (ICR ${icr(l)})`:''}${tPart(l)?', '+tPart(l):''}. Vrh ${f1(m.peak)}${m.low?', kasneje pod 3,9 mmol/l':''}.</p>`;
+  h+=`<p class="big">Najbolje se je odneslo: ${f1(l.bolus)} E bolusa${l.iob?' + '+f1(l.iob)+' E IOB':''} za ${Math.round(l.carbs)} g${icr(l)?` (ICR ${icr(l)})`:''}${tPart(l)?', '+tPart(l):''}. Vrh ${f1(m.peak)}${m.low?', kasneje pod 3,9 mmol/l':''}.</p>`;
   const sp=TODAY.pct;
   if(sp!=null&&l.sens!=null){const d=sp-l.sens;
     h+=`<p>${d<=-8?`Danes si ${Math.abs(d)} točk bolj občutljiva kot takrat: razmisli o manj inzulina.`:d>=8?`Danes si ${d} točk bolj odporna kot takrat: razmisli o več inzulina.`:'Danes je občutljivost podobna kot takrat.'}</p>`}
@@ -1142,14 +1142,34 @@ function createSheet(name){
   openSheet(`<h3>Nova mapa</h3><label for="cn">Ime živila</label><input id="cn" value="${esc(name||'')}" placeholder="npr. Rženi kruh"><label for="ca">Drugi zapisi (ločeni z vejico)</label><input id="ca" placeholder="npr. rzeni kruh, rye bread"><small>Iskanje ne loči č, š, ž in velikih črk. Z vzdevki ga najdeš pod vsakim zapisom.</small><div class="row"><button data-sa="close">Prekliči</button><button class="go" data-sa="csave">Ustvari</button></div>`)}
 const findFolder=n=>{const k=norm(n);return FD.folders.find(f=>norm(f.name)===k||(f.aliases||[]).some(a=>norm(a)===k))};
 let NL=null;
-function mealInfo(t){const bs=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-120*6e4&&ts(x)<=t+30*6e4).sort((a,b)=>ts(a)-ts(b));
-  return{bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null}}
+function evEnd(t){
+  const E=D.raw.E,now=Date.now(),cap=Math.min(now,t+4*36e5);
+  const nx=D.raw.tr.filter(x=>x.carbs>0&&ts(x)>t+10*6e4&&ts(x)<cap&&!isRescue(ts(x),x.carbs,E)).map(ts).sort((a,b)=>a-b)[0];
+  let end=nx||cap,out=false;
+  for(const e of E){if(e.mills<t||e.mills>end)continue;const g=e.sgv/K;if(g>10)out=true;
+    if(out&&e.mills>=t+90*6e4&&g<=10&&g>=3.9){const w=E.filter(y=>y.mills>=e.mills&&y.mills<=e.mills+30*6e4);
+      if(w.length>=5&&w.every(y=>y.sgv/K<=10&&y.sgv/K>=3.9)&&Math.abs(w[w.length-1].sgv-w[0].sgv)/K<=1){end=Math.min(end,e.mills+30*6e4);break}}}
+  return end}
+function mealInfo(t){
+  const tr=D.raw.tr,bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-20*6e4&&ts(x)<=t+20*6e4).sort((a,b)=>ts(a)-ts(b));
+  const t0=bs.length?Math.min(t,ts(bs[0])):t;
+  const dsb=(D.raw.ds||[]).filter(d=>d.loop&&d.loop.iob&&d.loop.iob.iob!=null&&Date.parse(d.created_at)<=t0-2*6e4&&Date.parse(d.created_at)>=t0-25*6e4).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+  const end=evEnd(t),set=new Set(bs);
+  const ins=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&!set.has(x)&&ts(x)>t&&ts(x)<=end).map(x=>({t:ts(x),u:+x.insulin}));
+  const resc=tr.filter(x=>x.carbs>0&&ts(x)>t&&ts(x)<=end&&isRescue(ts(x),x.carbs,D.raw.E)).map(x=>({t:ts(x),g:Math.round(x.carbs)}));
+  return{bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null,iob:dsb?+(+dsb.loop.iob.iob).toFixed(2):null,ins,resc,end}}
+function evOutcome(ev){if(!ev)return null;if(ev.resc&&ev.resc.length)return'preveč inzulina (hipoglikemija po bolusu)';if(ev.ins&&ev.ins.length)return'premalo inzulina (potrebna korekcija)';return'približno prav'}
+function evText(l){const ev=l.ev;if(!ev)return'';const fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+  let h=`${ev.iob!=null?`IOB je bil ${f1(ev.iob)} E. `:''}Bolus je bil ${f1(l.bolus||0)} E.`;
+  if(ev.ins.length||ev.resc.length)h+=` Korekcije: ${[...ev.ins.map(x=>`+${f1(x.u)} E ob ${fm(x.t)}`),...ev.resc.map(x=>`${x.g} g ob ${fm(x.t)}`)].join(', ')}.`;
+  return h+` Izid: ${evOutcome(ev)}.`}
 function newLogSheet(){
   const f=curF();if(!f)return;const now=Date.now();
   const rec=D?D.raw.tr.filter(x=>x.carbs>0&&ts(x)>now-12*36e5).sort((a,b)=>ts(b)-ts(a)).slice(0,6):[];
   NL={fid:f.id,rec};
   const opts=rec.map((x,i)=>{const mi=mealInfo(ts(x));
-    return`<button class="opt${i===0?' on':''}" data-sa="sel" data-i="${i}">${fmtT(ts(x))} · ${Math.round(x.carbs)} g ${esc(x.foodType||'')}<small>${mi.bolus?f1(mi.bolus)+' E':'brez odmerka'}</small></button>`}).join('');
+    const rs=isRescue(ts(x),x.carbs,D.raw.E);
+    return`<button class="opt${i===0?' on':''}" data-sa="sel" data-i="${i}">${fmtT(ts(x))} · ${Math.round(x.carbs)} g ${esc(x.foodType||'')}<small>${rs?'korekcija hipoglikemije':mi.bolus?f1(mi.bolus)+' E bolus'+(mi.iob?' + IOB '+f1(mi.iob):''):'brez odmerka'}</small></button>`}).join('');
   openSheet(`<h3>Nov vnos · ${esc(f.name)}</h3>
   ${rec.length?`<label>Kateri obrok iz Nightscouta?</label><div id="nlopts">${opts}<button class="opt" data-sa="sel" data-i="-1">Vnesi ročno</button></div>`:`<p>Ni zadnjih vnosov ogljikovih hidratov v Nightscoutu. Vnesi ročno.</p>`}
   <div id="nlman" style="display:${rec.length?'none':'block'}"><div class="g2"><div><label>Ogljikovi hidrati (g)</label><input id="nlc" type="number" inputmode="decimal"></div><div><label>Odmerek (E)</label><input id="nlb" type="number" inputmode="decimal" step="0.1"></div><div><label>Obrok pred (min)</label><input id="nla" type="number" inputmode="numeric" value="0"></div><div><label>Odmerek pred jedjo (min)</label><input id="nlo" type="number" inputmode="numeric" value="0"></div></div></div>
@@ -1160,17 +1180,19 @@ function newLogSheet(){
 function nlSave(){
   const f=curF();if(!f||!NL)return;
   const selEl=document.querySelector('#nlopts .opt.on'),si=selEl?+selEl.dataset.i:-1,ctx=[...document.querySelectorAll('#sheet .cx.on')].map(b=>b.dataset.c);
-  let t,carbs,bolus,off;
-  if(si>=0&&NL.rec[si]){const x=NL.rec[si];t=ts(x);carbs=x.carbs;const mi=mealInfo(t);bolus=mi.bolus;off=mi.off}
+  let t,carbs,bolus,off,iob=null,ev=null,resc=false;
+  if(si>=0&&NL.rec[si]){const x=NL.rec[si];t=ts(x);carbs=x.carbs;const mi=mealInfo(t);bolus=mi.bolus;off=mi.off;iob=mi.iob;ev={iob:mi.iob,ins:mi.ins,resc:mi.resc,end:mi.end};resc=isRescue(t,carbs,D.raw.E)}
   else{carbs=+($('nlc')&&$('nlc').value)||0;bolus=+($('nlb')&&$('nlb').value)||0;t=Date.now()-(+($('nla')&&$('nla').value)||0)*6e4;off=bolus>0?-(+($('nlo')&&$('nlo').value)||0):null}
   if(!carbs&&!bolus){toast('Vpiši vsaj ogljikove hidrate ali odmerek');return}
   let start=null;if(D){const g=D.raw.E.length?gAt(D.raw.E,t):null;start=t>Date.now()||g==null?D.mmol:g/K}
-  f.logs.push({id:uid(),t,qty:$('nlq').value.trim(),note:$('nln').value.trim(),carbs,bolus,off,start,sens:TODAY.pct,ctx,curve:[],done:false,excl:false});
+  f.logs.push({id:uid(),t,qty:$('nlq').value.trim(),note:$('nln').value.trim(),carbs,bolus,off,iob,ev,start,sens:TODAY.pct,ctx,curve:[],done:false,excl:resc,rescue:resc});
   saveF();closeSheet();renderFolder();toast('Vnos shranjen. Krivulja se dopolni v 4 urah.');fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
 function entrySheet(id){
   const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l),p=resample(l);
+  try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t);l.ev={iob:mi.iob,ins:mi.ins,resc:mi.resc,end:mi.end};if(l.iob==null)l.iob=mi.iob;saveF()}}catch(e){}
   openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p]):'<p>Krivulja še nastaja.</p>'}
   <p><b>${l.qty?esc(l.qty)+' · ':''}${l.carbs?Math.round(l.carbs)+' g':'—'}${l.bolus?' · '+f1(l.bolus)+' E':''}</b>${timing(l)}</p>
+  ${l.rescue?'<p>Označeno kot korekcija hipoglikemije.</p>':l.ev?`<p>${evText(l)}</p>`:''}
   <p>${l.start!=null?'Začetna glukoza '+f1(l.start)+'.':''}${m?' Vrh '+f1(m.peak)+' po '+m.tp+' min.':''}${m&&m.low?' Kasneje je glukoza padla pod 3,9.':''}${l.sens!=null?' Občutljivost dneva: '+sgn(l.sens)+' %.':''}</p>
   <label>Kontekst</label>${cxHtml(l.ctx)}
   <label for="en">Opomba</label><input id="en" value="${esc(l.note)}" data-id="${l.id}">
