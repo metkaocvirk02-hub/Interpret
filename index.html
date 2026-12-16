@@ -170,6 +170,11 @@ body::after{display:none}
 .gbox svg rect[fill*="120,200,140"]{fill:rgba(120,200,140,.35)}
 .sp{display:none}
 #sheet{border-top:var(--ol)}
+.etb{margin:12px 0 6px;border:var(--ol);border-radius:22px;background:#ffd9bd;overflow:hidden}
+.etb div{display:flex;justify-content:space-between;gap:14px;padding:11px 16px;border-top:3px solid #2a2530;align-items:baseline}
+.etb div:first-child{border-top:0}
+.etb span{font-size:14px;font-weight:700;opacity:.7;white-space:nowrap}
+.etb b{font-size:17px;font-weight:900;text-align:right}
 .tg{border:2px solid #2a2530;background:#fff!important}
 
 .bars{overflow-y:hidden!important;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
@@ -1058,12 +1063,19 @@ async function fillCurves(list){
 async function pendingCurves(){const all=[];FD.folders.forEach(f=>f.logs.forEach(l=>{if(!l.done)all.push(l)}));
   if(all.length&&await fillCurves(all)&&(SCR==='food'||SCR==='foods'))show(SCR)}
 
-function marksOf(l){const m=[{m:0,k:'meal',l:l.carbs?Math.round(l.carbs)+' g':''}],ev=l.ev;
-  if(ev&&ev.bols&&ev.bols.length)ev.bols.forEach(b=>m.push({m:Math.round((b.t-l.t)/6e4),k:'bolus',l:f1(b.u)}));else if(l.bolus&&l.off!=null)m.push({m:l.off,k:'bolus',l:f1(l.bolus)});
-  if(ev){(ev.ins||[]).forEach(x=>m.push({m:Math.round((x.t-l.t)/6e4),k:'corr',l:f1(x.u)}));(ev.resc||[]).forEach(x=>m.push({m:Math.round((x.t-l.t)/6e4),k:'resc',l:x.g+' g'}))}
+function originOf(l){const ev=l.ev;let o=l.t;
+  if(ev&&ev.bols&&ev.bols.length)o=Math.min(o,...ev.bols.map(b=>b.t));else if(l.bolus&&l.off!=null)o=Math.min(o,l.t+l.off*6e4);return o}
+function curveFrom(O){if(!(D&&D.raw&&D.raw.E&&D.raw.E.length))return null;const E=D.raw.E,out=[],now=Date.now();
+  for(let t=0;t<=240;t+=5){const T=O+t*6e4;if(T>now)break;let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<T)lo=m+1;else hi=m}
+    let b=null;for(const k of [lo-1,lo]){if(E[k]&&(b==null||Math.abs(E[k].mills-T)<Math.abs(E[b].mills-T)))b=k}
+    if(b!=null&&Math.abs(E[b].mills-T)<=5*6e4)out.push([t,E[b].sgv/K])}
+  return out.length>=6?out:null}
+function marksOf(l,O){O=O||l.t;const r=x=>Math.round((x-O)/6e4),m=[{m:r(l.t),k:'meal',l:l.carbs?Math.round(l.carbs)+' g':''}],ev=l.ev;
+  if(ev&&ev.bols&&ev.bols.length)ev.bols.forEach(b=>m.push({m:r(b.t),k:'bolus',l:f1(b.u)}));else if(l.bolus&&l.off!=null)m.push({m:r(l.t+l.off*6e4),k:'bolus',l:f1(l.bolus)});
+  if(ev){(ev.ins||[]).forEach(x=>m.push({m:r(x.t),k:'corr',l:f1(x.u)}));(ev.resc||[]).forEach(x=>m.push({m:r(x.t),k:'resc',l:x.g+' g'}))}
   return m.sort((a,b)=>a.m-b.m)}
 function mkSvg(marks){const W=320,L=26,R=8,T=8;let o='',lastX=-99,row=0;
-  for(const mk of marks){const x=L+Math.max(0,Math.min(240,mk.m))/240*(W-L-R)-(mk.k==='bolus'&&mk.m<=2?11:0),y=T+11;row=x-lastX<24?row+1:0;lastX=x;const ly=y+17+(row%3)*9;
+  for(const mk of marks){const x=L+Math.max(0,Math.min(240,mk.m))/240*(W-L-R)-(mk.k==='bolus'&&marks.some(z=>z.k==='meal'&&Math.abs(z.m-mk.m)<=2)?11:0),y=T+11;row=x-lastX<24?row+1:0;lastX=x;const ly=y+17+(row%3)*9;
     if(mk.k==='meal')o+=`<circle cx="${x}" cy="${y}" r="6.5" fill="#9b86f2" stroke="#2a2530" stroke-width="1.6"/>`;
     else if(mk.k==='bolus')o+=`<polygon points="${x-5},${y-6.5} ${x-5},${y+6.5} ${x+7},${y}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
     else if(mk.k==='corr')o+=`<polygon points="${x-6.5},${y-5} ${x+6.5},${y-5} ${x},${y+7}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
@@ -1215,12 +1227,27 @@ function nlSave(){
   f.logs.push({id:uid(),t,qty:$('nlq').value.trim(),note:$('nln').value.trim(),carbs,bolus,off,iob,ev,start,sens:TODAY.pct,ctx,curve:[],done:false,excl:resc,rescue:resc});
   saveF();closeSheet();renderFolder();toast('Vnos shranjen. Krivulja se dopolni v 4 urah.');fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
 function entrySheet(id){
-  const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l),p=resample(l);
+  const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l);
   try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t);l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,end:mi.end};if(l.iob==null)l.iob=mi.iob;saveF()}}catch(e){}
-  openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p],marksOf(l))+'<div style="font-size:12px;opacity:.7;margin:2px 0 6px">● obrok · ▶︎ bolus · ▼ korekcija z inzulinom · ▲ hipo korekcija z ogljikovimi hidrati</div>':'<p>Krivulja še nastaja.</p>'}
-  <p><b>${l.qty?esc(l.qty)+' živila · ':''}${l.carbs?Math.round(l.carbs)+' g OH':'—'}</b>${l.ev?'':(l.bolus?' · '+f1(l.bolus)+' E':'')+timing(l)}</p>
-  ${l.rescue?'<p>Označeno kot korekcija hipoglikemije (ogljikovi hidrati brez bolusa ob padcu).</p>':l.ev?`<p>${evText(l)}</p>`:''}
-  <p>${l.start!=null?'Začetna glukoza '+f1(l.start)+'.':''}${m?' Vrh '+f1(m.peak)+' po '+m.tp+' min.':''}${m&&m.low?' Kasneje je glukoza padla pod 3,9.':''}${l.sens!=null?' Občutljivost dneva: '+sgn(l.sens)+' %.':''}</p>
+  const O=originOf(l),cv=curveFrom(O),p=cv||resample(l),fm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),ev=l.ev,o=l.off;
+  const rows=[['Obrok',`${l.qty?esc(l.qty)+' živila · ':''}${l.carbs?Math.round(l.carbs)+' g OH':'—'}`]];
+  if(l.rescue)rows.push(['Vrsta','korekcija hipoglikemije']);
+  else{
+    if(l.bolus&&o!=null)rows.push(['Prebolus',o<=-2?`${-o} min pred obrokom`:o>=2?`${o} min po obroku`:'ob obroku']);
+    if(l.bolus)rows.push(['Bolus',`${f1(l.bolus)} E`]);
+    if(ev&&ev.iob!=null)rows.push(['IOB',`${f1(ev.iob)} E`]);
+    if(ev&&ev.ins&&ev.ins.length)rows.push(['Korekcije',ev.ins.map(x=>`+${f1(x.u)} E (${fm(x.t)})`).join('<br>')]);
+    if(ev){let res;
+      if(ev.resc&&ev.resc.length){const lo=D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null;res=`${lo!=null&&lo<3.9*K?'hipa':'padec'} → korekcija ${ev.resc.reduce((a,x)=>a+x.g,0)} g OH (${ev.resc.map(x=>fm(x.t)).join(', ')})`}
+      else if(ev.ins&&ev.ins.length)res='dvig → korekcija z inzulinom';
+      else res='v redu, brez korekcij';
+      rows.push(['Rezultat',res])}}
+  if(l.start!=null)rows.push(['Začetna glukoza',`${f1(l.start)} mmol/l`]);
+  if(m)rows.push(['Vrh',`${f1(m.peak)} mmol/l · ${m.tp} min`]);
+  if(m&&m.low)rows.push(['Hipoglikemija','pod 3,9 mmol/l']);
+  if(l.sens!=null)rows.push(['Občutljivost dneva',`${sgn(l.sens)} %`]);
+  openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p],marksOf(l,O)):'<p>Krivulja še nastaja.</p>'}
+  <div class="etb">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
   <label>Kontekst</label>${cxHtml(l.ctx)}
   <label for="en">Opomba</label><input id="en" value="${esc(l.note)}" data-id="${l.id}">
   <div class="row"><button data-sa="ex" data-id="${l.id}">${l.excl?'Vključi nazaj':'Izloči iz povprečja'}</button><button class="dg" data-sa="del" data-id="${l.id}">Izbriši</button></div>
