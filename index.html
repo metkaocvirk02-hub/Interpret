@@ -213,7 +213,7 @@ body::after{display:none}
  </div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
- <button class="w wide" id="canw"></button>
+ <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -300,6 +300,9 @@ function parseProf(r){try{const p=Array.isArray(r)?r[0]:r;const st=p.store||{};c
   const o={basal:sch(d.basal),icr:sch(d.carbratio),isf:sch(d.sens).map(e=>({s:e.s,v:e.v>15?e.v/K:e.v}))};return o.basal.length&&o.icr.length?o:null}catch(e){return null}}
 function profVal(arr,t){const d=new Date(t),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();let v=arr[arr.length-1].v;for(const e of arr){if(e.s<=sec)v=e.v;else break}return v}
 function profDay(){if(!PROF)return null;let b=0;const t0=dayStart(Date.now());for(let i=0;i<288;i++)b+=profVal(PROF.basal,t0+i*3e5+15e4)/12;return b}
+let FL={};const FLKEY='interpret-flags';
+try{FL=JSON.parse(localStorage.getItem(FLKEY)||'{}')||{}}catch(e){}
+const flW=t=>FL[t]===2?1:FL[t]===1?.5:0;
 function minG(E,a,b){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<a)lo=m+1;else hi=m}let mn=null;for(let i=lo;i<E.length&&E[i].mills<=b;i++){if(mn==null||E[i].sgv<mn)mn=E[i].sgv}return mn}
 function buildTL(tr,prof,t0,t1,E){
   if(!prof)return null;
@@ -312,7 +315,7 @@ function buildTL(tr,prof,t0,t1,E){
   for(const x of tr){const t=ts(x);if(!isFinite(t))continue;const i=Math.floor((t-t0)/3e5);if(i<0||i>=n)continue;
     if(x.eventType!=='Temp Basal'&&/Bolus/.test(x.eventType||'')&&x.insulin>0){
       if(hasE&&!x.automatic&&x.insulin>=1&&!carbsT.some(c=>c>=t-45*6e4&&c<=t+30*6e4)){const lo=minG(E,t,t+4*36e5);if(lo!=null&&lo<3.9*K){xi[i]+=+x.insulin;continue}}
-      bol[i]+=+x.insulin}
+      bol[i]+=+x.insulin*(1-flW(t))}
     if(x.carbs>0){const u=x.carbs/profVal(prof.icr,t);
       if(hasE&&x.carbs<=24){const g=gAt(E,t);if(g!=null&&g<=4.4*K){xc[i]+=u;continue}}
       cu[i]+=u}}
@@ -396,7 +399,9 @@ function adjG(){const p=TODAY.pct;if(p==null||!D)return 1;if(CANR&&CANR.fail)ret
 function phantomFc(f,t0){ // Loop šteje inzulin, ki verjetno ni bil dostavljen: dodaj učinek, ki ga ne bo
   if(!PROF||!f.length)return f;const now=Date.now(),isf=(PROF.isf&&PROF.isf.length?profVal(PROF.isf,now):2.5)*K;
   const r=h=>{const x=Math.max(0,Math.min(1,h/6));return 3*x*x-2*x*x*x};
-  const doses=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&ts(x)>=t0-6e4).map(x=>({t:ts(x),u:+x.insulin}));
+  const fd=flagDoses();let doses;
+  if(fd.length)return f.map((v,k)=>{let a=0;for(const d of fd){const h0=Math.max(0,(now-d.t)/36e5);a+=d.u*(r(h0+k/12)-r(h0))}return v+isf*a});
+  doses=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&ts(x)>=t0-6e4).map(x=>({t:ts(x),u:+x.insulin}));
   const temps=D.raw.tr.filter(x=>x.eventType==='Temp Basal'&&(x.rate!=null)&&ts(x)>=t0).map(x=>({t:ts(x),d:(x.duration!=null?+x.duration:30)/60,x:Math.max(0,+x.rate-profVal(PROF.basal,ts(x)))*((x.duration!=null?+x.duration:30)/60)}));
   for(const x of temps)if(x.x>0)doses.push({t:x.t+x.d*18e5,u:x.x});
   return f.map((v,k)=>{let a=0;for(const d of doses){const h0=Math.max(0,(now-d.t)/36e5);a+=d.u*(r(h0+k/12)-r(h0))}return v+isf*a})}
@@ -682,7 +687,7 @@ function learnResp(tr,E){
   if(!E||!E.length)return;const now=Date.now(),carbs=tr.filter(x=>x.carbs>0).map(ts).filter(isFinite);
   const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0).map(x=>({t:ts(x),u:+x.insulin,a:!!x.automatic})).filter(x=>isFinite(x.t));
   for(const b of bol){
-    if(b.a||b.u<2||b.t+50*6e4>now||RESP[b.t])continue;
+    if(b.a||b.u<2||b.t+50*6e4>now||RESP[b.t]||FL[b.t])continue;
     if(carbs.some(c=>c>=b.t-180*6e4&&c<=b.t+90*6e4))continue;
     if(bol.some(o=>o!==b&&!o.a&&o.u>=1&&Math.abs(o.t-b.t)<60*6e4))continue;
     const g0=gAt(E,b.t),g40=gAt(E,b.t+40*6e4),gp=gAt(E,b.t-15*6e4);
@@ -692,9 +697,12 @@ function learnResp(tr,E){
   const cut=now-120*864e5;for(const k in RESP)if(+k<cut)delete RESP[k];
   try{if(!(D&&D.demo))localStorage.setItem(RKEY,JSON.stringify(RESP))}catch(e){}}
 function medResp(){const a=Object.values(RESP).map(r=>r.d).sort((x,y)=>x-y);return a.length>=5?{m:a[a.length>>1],n:a.length}:{m:null,n:a.length}}
+function flagDoses(){const now=Date.now();return Object.keys(FL).map(Number).filter(t=>FL[t]&&now-t<10*36e5).map(t=>{const x=D&&D.raw?D.raw.tr.find(y=>/Bolus/.test(y.eventType||'')&&ts(y)===t):null;return{t,u:x?+x.insulin*flW(t):0,lv:FL[t]}}).filter(d=>d.u>0)}
 function cannula(){
   const none=(t)=>({c:'n',t:'Kanila',r:[t]});
   if(!D||!D.raw)return none('Ni podatkov.');
+  {const fd=flagDoses();if(fd.length){const sure=fd.some(d=>d.lv===2),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+    return{c:sure?'r':'y',t:'Kanila',user:true,fail:{t:Math.min(...fd.map(d=>d.t))},r:[`Ročno označeno: ${fd.map(d=>fm(d.t)+' ('+(d.lv===2?'zagotovo, 0 %':'sum, šteje 50 %')+')').join(', ')}.`,'Napoved in odpornost računam brez inzulina, ki ga verjetno nisi dobila.']}}}
   const now=Date.now(),E=D.raw.E,tr=D.raw.tr,mr=medResp();
   if(mr.m==null||mr.m>-.15)return none(`Še se učim, kako hitro ti pade sladkor po bolusu (${mr.n} primerov, potrebnih 5).`);
   const carbs=tr.filter(x=>x.carbs>0).map(ts).filter(isFinite);
@@ -733,10 +741,18 @@ function canWidget(){
         g+=`<path d="M${x(inf.t)},${y(inf.g0)}L${x(te)},${y(ge)}L${x(Math.max(te,now+10*6e4))},${y(ge)}" fill="none" stroke="#7b5bd6" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>`}
       g+=`<path d="M${pts.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L')}" fill="none" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/>`;
       const bs=D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>0&&!b.automatic&&ts(b)>=t0);
-      for(const b of bs){const bx=x(ts(b));g+=`<line x1="${bx}" x2="${bx}" y1="${H-4}" y2="${H-22}" stroke="#2a2530" stroke-width="2.5"/><circle cx="${bx}" cy="${H-24}" r="5" fill="#8fd16f" stroke="#2a2530" stroke-width="2.5"/><text x="${bx+8}" y="${H-20}" font-size="11" font-weight="800" fill="#2a2530">${f1(b.insulin)} E</text>`}
+      let lastX=-99,up=0;for(const b of bs){const bx=x(ts(b)),fw=FL[ts(b)]||0;up=bx-lastX<34?up^1:0;lastX=bx;g+=`<line x1="${bx}" x2="${bx}" y1="${H-4}" y2="${H-22}" stroke="#2a2530" stroke-width="2.5"/><circle cx="${bx}" cy="${H-24}" r="5" fill="${fw===2?'#ff6b70':fw===1?'#ffc24d':'#8fd16f'}" stroke="#2a2530" stroke-width="2.5"/><text x="${bx+8}" y="${H-(up?34:20)}" font-size="11" font-weight="800" fill="#2a2530">${f1(b.insulin)} E</text>`}
       g+='</svg>'+(inf?'<div style="font-size:12px;opacity:.7;margin-top:2px">črna: dejansko · črtkana: pričakovano po tvojem običajnem odzivu</div>':'')}}
-  el.innerHTML=`<h4>Kanila / črpalka</h4><div style="font-size:22px;font-weight:900;margin:2px 0 4px">${head}</div><p>${esc(c.r[c.r.length>1?1:0])}</p>${g}`}
-document.addEventListener('click',e=>{const w=e.target.closest('#canw');if(w&&SIG.ca)openSheet(`<h3>Kanila / črpalka: ${{g:'v redu',y:'možna težava',r:'zaznana napaka',n:'se učim'}[SIG.ca.c]}</h3>${SIG.ca.r.map(t=>`<p>${esc(t)}</p>`).join('')}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`)});
+  const now2=Date.now(),chips=(D&&D.raw?D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>=1&&now2-ts(b)<12*36e5&&now2-ts(b)>=0).sort((a,b)=>ts(b)-ts(a)).slice(0,8):[]).map(b=>{const t=ts(b),fw=FL[t]||0,bg=fw===2?'#ff6b70':fw===1?'#ffc24d':'#fff';return`<button data-fl="${t}" style="font:inherit;font-size:13px;font-weight:800;padding:6px 10px;margin:4px 6px 0 0;border:3px solid #2a2530;border-radius:999px;background:${bg};color:#2a2530">${new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'})} · ${f1(b.insulin)} E${fw===2?' · zagotovo':fw===1?' · sum':''}</button>`}).join('');
+  el.innerHTML=`<h4>Kanila / črpalka</h4><div style="font-size:22px;font-weight:900;margin:2px 0 4px">${head}</div><p>${esc(c.r[c.r.length>1?1:0])}</p>${g}${chips?`<div style="margin-top:8px;font-size:12px;opacity:.7">Tapni bolus, če ga nisi dobila: sum (šteje 50 %) → zagotovo (šteje 0 %) → nazaj.</div><div>${chips}</div>`:''}`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fl]');if(!b)return;e.stopPropagation();
+  const t=+b.dataset.fl;FL[t]=((FL[t]||0)+1)%3;if(!FL[t])delete FL[t];
+  const cut=Date.now()-60*864e5;for(const k in FL)if(+k<cut)delete FL[k];
+  try{localStorage.setItem(FLKEY,JSON.stringify(FL))}catch(x){}
+  if(D&&D.raw&&!D.demo){const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E)}
+  delete DC[dkey(t)];try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
+  refresh();if(!(D&&D.demo))fillDays()},true);
+document.addEventListener('click',e=>{if(e.target.closest('[data-fl]'))return;const w=e.target.closest('#canw');if(w&&SIG.ca)openSheet(`<h3>Kanila / črpalka: ${{g:'v redu',y:'možna težava',r:'zaznana napaka',n:'se učim'}[SIG.ca.c]}</h3>${SIG.ca.r.map(t=>`<p>${esc(t)}</p>`).join('')}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`)});
 
 /* ---------- domov ---------- */
 function drawHome(){
