@@ -211,6 +211,7 @@ body::after{display:none}
   <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
  </div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
+ <button class="w wide" id="monthw" data-go="day"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -286,7 +287,7 @@ let PROF=null;
 const gOf=p=>Math.min(2,Math.max(.3,1/(1+p/100)));
 function parseProf(r){try{const p=Array.isArray(r)?r[0]:r;const st=p.store||{};const nm=p.defaultProfile&&st[p.defaultProfile]?p.defaultProfile:Object.keys(st)[0];const d=st[nm];if(!d)return null;
   const sch=a=>(a||[]).map(e=>({s:e.timeAsSeconds!=null?+e.timeAsSeconds:(()=>{const x=String(e.time).split(':');return x[0]*3600+x[1]*60})(),v:+e.value})).filter(e=>isFinite(e.s)&&isFinite(e.v)).sort((a,b)=>a.s-b.s);
-  const o={basal:sch(d.basal),icr:sch(d.carbratio)};return o.basal.length&&o.icr.length?o:null}catch(e){return null}}
+  const o={basal:sch(d.basal),icr:sch(d.carbratio),isf:sch(d.sens).map(e=>({s:e.s,v:e.v>15?e.v/K:e.v}))};return o.basal.length&&o.icr.length?o:null}catch(e){return null}}
 function profVal(arr,t){const d=new Date(t),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();let v=arr[arr.length-1].v;for(const e of arr){if(e.s<=sec)v=e.v;else break}return v}
 function profDay(){if(!PROF)return null;let b=0;const t0=dayStart(Date.now());for(let i=0;i<288;i++)b+=profVal(PROF.basal,t0+i*3e5+15e4)/12;return b}
 function minG(E,a,b){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<a)lo=m+1;else hi=m}let mn=null;for(let i=lo;i<E.length&&E[i].mills<=b;i++){if(mn==null||E[i].sgv<mn)mn=E[i].sgv}return mn}
@@ -340,7 +341,7 @@ async function fillDays(){
   finally{FWB=false}}
 function yU(p){const a=Math.abs(p),u=a<5?a/5*.5:a<20?.5+(a-5)/15:a<40?1.5+(a-20)/20:Math.min(3.5,2.5+(a-40)/30);return p<0?-u:u}
 function renderBars(){
-  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),U=(Z-14)/3.5,CW=72,PAD=12,n=DAYS.length,Wd=PAD*2+n*CW;
+  const H=Math.round(Math.max(290,Math.min(420,window.innerHeight*.38))),LB=64,ch=H-LB,Z=Math.round(ch/2),U=(Z-14)/3.5,CW=72,PAD=12,n=DAYS.length,Wd=PAD*2+n*CW;
   const Y=u=>Z-u*U;
   // ozadje: bloki stopenj
   const bands=[[-3.5,-2.5,-3],[-2.5,-1.5,-2],[-1.5,-.5,-1],[-.5,.5,0],[.5,1.5,1],[1.5,2.5,2],[2.5,3.5,3]];
@@ -363,7 +364,19 @@ function renderBars(){
     return`<button class="bc${d.today?' td':''}" data-d="${k}" style="height:${H}px;width:${CW}px!important"><div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
   const sc=$('bars');
   sc.innerHTML=`<div class="bin" style="height:${H}px;width:${Wd}px;padding:0"><div style="position:absolute;left:0;top:0;width:${Wd}px;height:${ch}px">${bg}</div>${svg}<div style="position:sticky;left:0;width:0;height:${ch}px;z-index:2">${lab}</div><div style="width:${PAD}px;flex:none"></div>${cols}</div>`;
-  if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}}
+  if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}
+  const mw=$('monthw');if(mw)mw.innerHTML=monthHtml()}
+
+function monthHtml(){
+  const v=DAYS.filter(d=>d.pct!=null);
+  if(v.length<3)return`<h4>Trend 30 dni</h4><p>Za mesečni trend še ni dovolj dni (${v.length}). Uvozi zgodovino v nastavitvah.</p>`;
+  const avg=Math.round(v.reduce((a,d)=>a+d.pct,0)/v.length),W=300,Hh=70,y=p=>Hh/2-Math.max(-60,Math.min(60,p))/60*(Hh/2-6),x=k=>6+k/(DAYS.length-1)*(W-12);
+  let g=`<svg viewBox="0 0 ${W} ${Hh}" style="display:block;width:100%;height:auto;margin-top:6px"><rect x="0" y="${y(5)}" width="${W}" height="${y(-5)-y(5)}" fill="rgba(255,255,255,.7)"/><line x1="0" x2="${W}" y1="${Hh/2}" y2="${Hh/2}" stroke="#2a2530" stroke-width="2"/>`;
+  let seg=[];const flush=()=>{if(seg.length>1)g+=`<path d="M${seg.join('L')}" fill="none" stroke="#2a2530" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"/>`;seg=[]};
+  DAYS.forEach((d,k)=>{if(d.pct==null)flush();else seg.push(x(k).toFixed(1)+','+y(d.pct).toFixed(1))});flush();
+  DAYS.forEach((d,k)=>{if(d.pct!=null)g+=`<circle cx="${x(k).toFixed(1)}" cy="${y(d.pct).toFixed(1)}" r="${d.today?4.5:2.6}" fill="${d.today?'#ffb98a':'#2a2530'}" stroke="#2a2530" stroke-width="1.5"/>`});
+  const lv=lvl(avg);
+  return`<h4>Trend 30 dni</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${sgn(avg)} %</span><span style="opacity:.7">${Math.abs(avg)<5?'kot pričakovano':(avg>0?'odpornost':'občutljivost')+' (stopnja '+sgn(lv)+')'} · ${v.length} dni</span></div>${g}</svg>`}
 
 /* ---------- popravek napovedi za današnjo odpornost ---------- */
 function adjG(){const p=TODAY.pct;if(p==null||!D)return 1;const t=Date.now();
@@ -505,9 +518,65 @@ function reportHtml(){
   A.slice(0,2).forEach(a=>L.push(`${fmtT(a.s)}: ${a.lines[0]}`));
   return tddBar(TODAY.info)+L.map(esc).join('<br>')}
 function bolHtml(){
-  if(!FD.folders.length)return'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.';
-  const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a)),n=FD.folders.reduce((s,f)=>s+f.logs.length,0);
-  return esc(fs.slice(0,3).map(f=>f.name).join(' · '))+`<br><span style="opacity:.6">${FD.folders.length} ${FD.folders.length===1?'mapa':'map'}, ${n} vnosov</span>`}
+  let h='';
+  const st=mealStats();
+  if(PROF&&st.all.length){
+    const fm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+    const lines=st.d24.slice(-4).map(m=>`${fm(m.t)} · ${m.c} g · ${m.p>=10?'premalo ':m.p<=-10?'preveč ':'približno prav '}${Math.abs(m.p)>=10?'('+sgn(m.p)+' %)':''}`);
+    if(lines.length)h+=`<div style="margin:4px 0 6px">${lines.map(esc).join('<br>')}</div>`;
+    const a=st.a24!=null&&st.d24.length>=2?st.a24:st.aAll,n=st.a24!=null&&st.d24.length>=2?st.d24.length:st.all.length,sg=icrSuggest(a);
+    if(a!=null){h+=`<b>Povprečno ${sgn(a)} % (${n} ${n===1?'obrok':'obrokov'}).</b> `;
+      h+=sg?`Predlog: ICR 1:${f1(sg.cur).replace(',0','')} → 1:${f1(sg.nw).replace(',0','')} (${sg.more?'10 % več':'10 % manj'} inzulina na g).`:'Brez spremembe ICR.'}
+  }else if(PROF)h+='<span style="opacity:.7">Čakam na obroke z bolusom (analiza po 3 h od obroka).</span>';
+  if(FD.folders.length){const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a));h+=`<div style="opacity:.6;margin-top:6px">${esc(fs.slice(0,3).map(f=>f.name).join(' · '))}</div>`}
+  return h||'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.'}
+
+/* ---------- analiza obrokov: kolikšen del ogljikovih hidratov je bil zgrešen ---------- */
+let MEALS={};const MKEY='interpret-meals';
+try{MEALS=JSON.parse(localStorage.getItem(MKEY)||'{}')||{}}catch(e){}
+const HORIZON=3*36e5;
+function insEff(tr,prof,a,b){ // inzulin, dostavljen čez napoved (bolusi + bazal nad profilom), prešteto na učinek do časa b
+  const r=tau=>{const x=Math.max(0,Math.min(1,tau/6));return 3*x*x-2*x*x*x};let u=0;
+  for(const x of tr){const t=ts(x);if(!isFinite(t))continue;
+    if(/Bolus/.test(x.eventType||'')&&x.insulin>0&&t>a&&t<=b)u+=x.insulin*r((b-t)/36e5)}
+  const temps=tr.filter(x=>x.eventType==='Temp Basal'&&(x.rate!=null||x.absolute!=null)).map(x=>({s:ts(x),d:(x.duration!=null?+x.duration:30)*6e4,r:+(x.rate!=null?x.rate:x.absolute)})).filter(x=>isFinite(x.s)).sort((p,q)=>p.s-q.s);
+  let k=-1;for(let t=a;t<b;t+=3e5){const m=t+15e4;while(k+1<temps.length&&temps[k+1].s<=m)k++;
+    const sr=profVal(prof.basal,m),ar=(k>=0&&m<temps[k].s+temps[k].d)?temps[k].r:sr;u+=(ar-sr)/12*r((b-m)/36e5)}
+  return u}
+function analyzeMeals(){
+  if(!D||!PROF||!PROF.isf||!PROF.isf.length)return;
+  const E=D.raw.E,tr=D.raw.tr,now=Date.now(),res={};
+  const dsT=D.raw.ds||[];
+  const carbs=tr.filter(x=>x.carbs>=10).map(x=>({t:ts(x),c:+x.carbs})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
+  for(const m of carbs){
+    if(m.t+HORIZON+10*6e4>now)continue;
+    if(tr.some(x=>x.carbs>0&&ts(x)!==m.t&&Math.abs(ts(x)-m.t)<HORIZON))continue;
+    const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=.5&&ts(x)>=m.t-45*6e4&&ts(x)<=m.t+30*6e4).map(ts);
+    if(!bol.length)continue;
+    const ft=Math.max(m.t,...bol)+5*6e4;
+    const f=dsT.find(d=>{const s=Date.parse(d.loop.predicted.startDate);return s>=ft&&s<=ft+15*6e4});
+    if(!f)continue;
+    const fs=Date.parse(f.loop.predicted.startDate),vals=f.loop.predicted.values;
+    if(vals.length<37)continue;
+    const mn=minG(E,m.t,fs+HORIZON);if(mn!=null&&mn<3.9*K)continue;
+    const ga=gAt(E,fs+HORIZON);if(ga==null)continue;
+    const dG=(ga-vals[36])/K,isf=profVal(PROF.isf,m.t),icr=profVal(PROF.icr,m.t);
+    const X=insEff(tr,PROF,fs,fs+HORIZON);
+    const miss=icr*(dG/isf+X);
+    res[m.t]={c:Math.round(m.c),p:Math.max(-150,Math.min(150,Math.round(miss/m.c*100))),g:Math.round(miss)}}
+  Object.assign(MEALS,res);
+  const cut=now-14*864e5;for(const k in MEALS)if(+k<cut)delete MEALS[k];
+  if(!D.demo)try{localStorage.setItem(MKEY,JSON.stringify(MEALS))}catch(e){}
+  return res}
+function mealStats(){
+  const now=Date.now(),all=Object.entries(MEALS).map(([t,o])=>({t:+t,...o})).sort((a,b)=>a.t-b.t);
+  const d24=all.filter(m=>m.t>=now-27*36e5);
+  const avg=a=>a.length?Math.round(a.reduce((s,m)=>s+m.p,0)/a.length):null;
+  return{all,d24,a24:avg(d24),aAll:avg(all)}}
+function icrSuggest(avg){
+  if(avg==null||Math.abs(avg)<10)return null;
+  const cur=profVal(PROF.icr,Date.now()),nw=Math.round(cur/(avg>0?1.1:.9)*2)/2;
+  return{cur,nw,more:avg>0}}
 
 /* ---------- domov ---------- */
 function drawHome(){
@@ -526,7 +595,7 @@ async function load(){
   try{const iso=new Date(Date.now()-26*36e5).toISOString();
     const[en,ds,tr,site,pr]=await Promise.all([q('/api/v1/entries.json?count=600'),q('/api/v1/devicestatus.json?count=320'),q('/api/v1/treatments.json?find[created_at][$gte]='+iso+'&count=1500'),q('/api/v1/treatments.json?find[eventType]=Site%20Change&count=1').catch(()=>[]),PROF?Promise.resolve(null):q('/api/v1/profile.json').catch(()=>null)]);
     if(pr&&!PROF)PROF=parseProf(pr);
-    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);refresh();loadWeek();pendingCurves();fillDays()
+    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);analyzeMeals();refresh();loadWeek();pendingCurves();fillDays()
   }catch(e){$('reptxt').textContent='Povezava z Nightscoutom ni uspela ('+e.message+'). Preveri naslov in žeton.'}
 }
 function demo(){
