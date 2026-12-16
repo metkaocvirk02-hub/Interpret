@@ -543,7 +543,7 @@ function bolHtml(){
   return h||'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.'}
 
 /* ---------- analiza obrokov: kolikšen del ogljikovih hidratov je bil zgrešen ---------- */
-let MEALS={};const MKEY='interpret-meals';
+let MEALS={};const MKEY='interpret-meals2';
 try{MEALS=JSON.parse(localStorage.getItem(MKEY)||'{}')||{}}catch(e){}
 const HORIZON=3*36e5;
 function insEff(tr,prof,a,b){ // inzulin, dostavljen čez napoved (bolusi + bazal nad profilom), prešteto na učinek do časa b
@@ -558,12 +558,17 @@ function analyzeMeals(){
   if(!D||!PROF||!PROF.isf||!PROF.isf.length)return;
   const E=D.raw.E,tr=D.raw.tr,now=Date.now(),res={};
   const dsT=D.raw.ds||[];
-  const carbs=tr.filter(x=>x.carbs>=10).map(x=>({t:ts(x),c:+x.carbs})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
+  const carbs=tr.filter(x=>x.carbs>=25).map(x=>({t:ts(x),c:+x.carbs})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
   for(const m of carbs){
     if(m.t+HORIZON+10*6e4>now)continue;
     if(tr.some(x=>x.carbs>0&&ts(x)!==m.t&&Math.abs(ts(x)-m.t)<HORIZON))continue;
     const bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=.5&&ts(x)>=m.t-45*6e4&&ts(x)<=m.t+30*6e4).map(ts);
     if(!bol.length)continue;
+    const g0=gAt(E,m.t),gp=gAt(E,m.t-20*6e4);
+    if(g0==null||g0<6*K)continue; // pri nizki ali padajoči glukozi je to korekcija hipoglikemije, ne obrok
+    if(gp!=null&&(g0-gp)/K<-.6)continue;
+    const bu=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>0&&ts(x)>=m.t-45*6e4&&ts(x)<=m.t+30*6e4).reduce((a,x)=>a+ +x.insulin,0);
+    if(bu<.5*m.c/profVal(PROF.icr,m.t))continue; // bolus je bistveno manjši od polnega: delna korekcija, ne obrok
     const ft=Math.max(m.t,...bol)+5*6e4;
     const f=dsT.find(d=>{const s=Date.parse(d.loop.predicted.startDate);return s>=ft&&s<=ft+15*6e4});
     if(!f)continue;
