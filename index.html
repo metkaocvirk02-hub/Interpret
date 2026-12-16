@@ -1057,7 +1057,20 @@ async function fillCurves(list){
 async function pendingCurves(){const all=[];FD.folders.forEach(f=>f.logs.forEach(l=>{if(!l.done)all.push(l)}));
   if(all.length&&await fillCurves(all)&&(SCR==='food'||SCR==='foods'))show(SCR)}
 
-function chartSVG(arrs){
+function marksOf(l){const m=[{m:0,k:'meal',l:l.carbs?Math.round(l.carbs)+' g':''}],ev=l.ev;
+  if(ev&&ev.bols&&ev.bols.length)ev.bols.forEach(b=>m.push({m:Math.round((b.t-l.t)/6e4),k:'bolus',l:f1(b.u)}));else if(l.bolus&&l.off!=null)m.push({m:l.off,k:'bolus',l:f1(l.bolus)});
+  if(ev){(ev.ins||[]).forEach(x=>m.push({m:Math.round((x.t-l.t)/6e4),k:'corr',l:f1(x.u)}));(ev.resc||[]).forEach(x=>m.push({m:Math.round((x.t-l.t)/6e4),k:'resc',l:x.g+' g'}))}
+  return m.sort((a,b)=>a.m-b.m)}
+function mkSvg(marks){const W=320,L=26,R=8,T=8;let o='',lastX=-99,row=0;
+  for(const mk of marks){const x=L+Math.max(0,Math.min(240,mk.m))/240*(W-L-R)-(mk.k==='bolus'&&mk.m<=2?11:0),y=T+11;row=x-lastX<24?row+1:0;lastX=x;const ly=y+17+(row%3)*9;
+    if(mk.k==='meal')o+=`<circle cx="${x}" cy="${y}" r="6.5" fill="#9b86f2" stroke="#2a2530" stroke-width="1.6"/>`;
+    else if(mk.k==='bolus')o+=`<polygon points="${x-5},${y-6.5} ${x-5},${y+6.5} ${x+7},${y}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
+    else if(mk.k==='corr')o+=`<polygon points="${x-6.5},${y-5} ${x+6.5},${y-5} ${x},${y+7}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
+    else o+=`<polygon points="${x-6.5},${y+5} ${x+6.5},${y+5} ${x},${y-7}" fill="#9b86f2" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
+    if(mk.l)o+=`<text x="${x}" y="${ly}" font-size="9" font-weight="800" text-anchor="middle" fill="#2a2530">${mk.l}</text>`}
+  return o}
+function chartSVG(arrs,marks){const r=chartSVG0(arrs);return marks&&marks.length?r.replace(/<\/svg>$/,mkSvg(marks)+'</svg>'):r}
+function chartSVG0(arrs){
   const W=320,H=190,L=26,R=8,T=8,B=22,x=t=>L+t/240*(W-L-R),y=v=>T+(1-(Math.max(2,Math.min(18,v))-2)/16)*(H-T-B);
   const path=a=>'M'+a.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L');
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Krivulja glukoze po obroku">`;
@@ -1120,6 +1133,7 @@ function renderList(){
 const curF=()=>FD.folders.find(f=>f.id===FV.id);
 function renderFolder(){
   const f=curF();if(!f){NAV=['home','foods'];show('foods');return}
+  try{let ch=false;for(const l of f.logs)if(syncLog(l))ch=true;if(ch)saveF()}catch(e){}
   $('ft').textContent=f.name;
   const logs=f.logs.slice().sort((a,b)=>b.t-a.t),cnt=k=>logs.filter(l=>k==='all'||catOf(l)===k).length;
   const flt=logs.filter(l=>FV.filter==='all'||catOf(l)===FV.filter),use=flt.filter(l=>!l.excl&&resample(l)),arrs=use.map(resample),sl=flt.filter(l=>!l.excl);
@@ -1157,7 +1171,13 @@ function mealInfo(t){
   const end=evEnd(t),set=new Set(bs);
   const ins=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&!set.has(x)&&ts(x)>t&&ts(x)<=end).map(x=>({t:ts(x),u:+x.insulin}));
   const resc=tr.filter(x=>x.carbs>0&&ts(x)>t&&ts(x)<=end&&isRescue(ts(x),x.carbs,D.raw.E)).map(x=>({t:ts(x),g:Math.round(x.carbs)}));
-  return{bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null,iob:dsb?+(+dsb.loop.iob.iob).toFixed(2):null,ins,resc,end}}
+  return{bols:bs.map(x=>({t:ts(x),u:+x.insulin})),bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null,iob:dsb?+(+dsb.loop.iob.iob).toFixed(2):null,ins,resc,end}}
+function syncLog(l){
+  if(!D||!D.raw||l.t<Date.now()-23*36e5)return false;
+  const x=D.raw.tr.find(y=>y.carbs>0&&Math.abs(ts(y)-l.t)<120000);if(!x)return false;
+  const mi=mealInfo(l.t);l.bolus=mi.bolus;l.off=mi.off;l.iob=mi.iob;l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,end:mi.end};
+  if(l.rescue===undefined){l.rescue=isRescue(l.t,x.carbs,D.raw.E);if(l.rescue)l.excl=true}
+  return true}
 function evOutcome(ev){if(!ev)return null;if(ev.resc&&ev.resc.length)return'preveč inzulina (hipoglikemija po bolusu)';if(ev.ins&&ev.ins.length)return'premalo inzulina (potrebna korekcija)';return'približno prav'}
 function evText(l){const ev=l.ev;if(!ev)return'';const fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
   let h=`${ev.iob!=null?`IOB je bil ${f1(ev.iob)} E. `:''}Bolus je bil ${f1(l.bolus||0)} E.`;
@@ -1181,7 +1201,7 @@ function nlSave(){
   const f=curF();if(!f||!NL)return;
   const selEl=document.querySelector('#nlopts .opt.on'),si=selEl?+selEl.dataset.i:-1,ctx=[...document.querySelectorAll('#sheet .cx.on')].map(b=>b.dataset.c);
   let t,carbs,bolus,off,iob=null,ev=null,resc=false;
-  if(si>=0&&NL.rec[si]){const x=NL.rec[si];t=ts(x);carbs=x.carbs;const mi=mealInfo(t);bolus=mi.bolus;off=mi.off;iob=mi.iob;ev={iob:mi.iob,ins:mi.ins,resc:mi.resc,end:mi.end};resc=isRescue(t,carbs,D.raw.E)}
+  if(si>=0&&NL.rec[si]){const x=NL.rec[si];t=ts(x);carbs=x.carbs;const mi=mealInfo(t);bolus=mi.bolus;off=mi.off;iob=mi.iob;ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,end:mi.end};resc=isRescue(t,carbs,D.raw.E)}
   else{carbs=+($('nlc')&&$('nlc').value)||0;bolus=+($('nlb')&&$('nlb').value)||0;t=Date.now()-(+($('nla')&&$('nla').value)||0)*6e4;off=bolus>0?-(+($('nlo')&&$('nlo').value)||0):null}
   if(!carbs&&!bolus){toast('Vpiši vsaj ogljikove hidrate ali odmerek');return}
   let start=null;if(D){const g=D.raw.E.length?gAt(D.raw.E,t):null;start=t>Date.now()||g==null?D.mmol:g/K}
@@ -1189,8 +1209,8 @@ function nlSave(){
   saveF();closeSheet();renderFolder();toast('Vnos shranjen. Krivulja se dopolni v 4 urah.');fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
 function entrySheet(id){
   const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l),p=resample(l);
-  try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t);l.ev={iob:mi.iob,ins:mi.ins,resc:mi.resc,end:mi.end};if(l.iob==null)l.iob=mi.iob;saveF()}}catch(e){}
-  openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p]):'<p>Krivulja še nastaja.</p>'}
+  try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t);l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,end:mi.end};if(l.iob==null)l.iob=mi.iob;saveF()}}catch(e){}
+  openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p],marksOf(l))+'<div style="font-size:12px;opacity:.7;margin:2px 0 6px">● obrok · ▶ bolus · ▼ korekcija z inzulinom · ▲ hipo korekcija z ogljikovimi hidrati</div>':'<p>Krivulja še nastaja.</p>'}
   <p><b>${l.qty?esc(l.qty)+' · ':''}${l.carbs?Math.round(l.carbs)+' g':'—'}${l.bolus?' · '+f1(l.bolus)+' E':''}</b>${timing(l)}</p>
   ${l.rescue?'<p>Označeno kot korekcija hipoglikemije.</p>':l.ev?`<p>${evText(l)}</p>`:''}
   <p>${l.start!=null?'Začetna glukoza '+f1(l.start)+'.':''}${m?' Vrh '+f1(m.peak)+' po '+m.tp+' min.':''}${m&&m.low?' Kasneje je glukoza padla pod 3,9.':''}${l.sens!=null?' Občutljivost dneva: '+sgn(l.sens)+' %.':''}</p>
