@@ -194,6 +194,7 @@ body::after{display:none}
 .cc.hr{background:#fff08a}
 .cw{width:auto;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:none!important;border:0!important;box-shadow:none!important;padding:0}
 .bin,.bc{height:auto}
+.dgb{display:flex;gap:8px;margin:0 0 8px}.dgb button{flex:1;font:inherit;font-weight:800;font-size:14px;padding:7px 0;border-radius:999px;border:3px solid #2a2530;background:#fff;color:#2a2530}.dgb button.on{background:#ffb98a}
 </style></head>
 <body>
 <div id="bg"></div>
@@ -337,17 +338,31 @@ async function fillDays(){
       try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
       buildDays();renderBars()}catch(x){}}}
   finally{FWB=false}}
+function yU(p){const a=Math.abs(p),u=a<5?a/5*.5:a<20?.5+(a-5)/15:a<40?1.5+(a-20)/20:Math.min(3.5,2.5+(a-40)/30);return p<0?-u:u}
 function renderBars(){
-  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),MAX=Z-30,SC=3;
-  const cols=DAYS.map((d,i)=>{const has=d.pct!=null;let b='';
-    if(has){const lv=lvl(d.pct),h=lv===0?8:Math.abs(lv)/3*MAX;
-      if(lv===0)b=`<div class="br" style="top:${Z-4}px;height:8px;background:#fff;border-radius:4px"></div><div class="bv" style="top:${Z-28}px">0</div>`;
-      else if(lv>0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-22}px">${sgn(lv)}</div>`;
-      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+4}px">${sgn(lv)}</div>`}
-    else b=`<div class="nd" style="top:${Z-5}px"></div>`;
-    const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
-    return`<button class="bc${d.today?' td':''}" data-d="${i}" style="height:${H}px">${b}<div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
-  const sc=$('bars');sc.innerHTML=`<div class="bin" style="height:${H}px"><div class="zl" style="top:${Z-1}px"></div>${cols}</div>`;
+  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),U=(Z-14)/3.5,CW=72,PAD=12,n=DAYS.length,Wd=PAD*2+n*CW;
+  const Y=u=>Z-u*U;
+  // ozadje: bloki stopenj
+  const bands=[[-3.5,-2.5,-3],[-2.5,-1.5,-2],[-1.5,-.5,-1],[-.5,.5,0],[.5,1.5,1],[1.5,2.5,2],[2.5,3.5,3]];
+  let bg='';
+  for(const [a,b,l] of bands){
+    const col=l===0?'rgba(255,255,255,.55)':l>0?`rgba(255,150,80,${.10+.07*l})`:`rgba(150,130,230,${.10+.07*-l})`;
+    bg+=`<div style="position:absolute;left:0;width:${Wd}px;top:${Y(b)}px;height:${(b-a)*U}px;background:${col};border-top:2px dashed rgba(42,37,48,.18)"></div>`}
+  let lab='';
+  for(const [a,b,l] of bands)lab+=`<div style="position:absolute;left:6px;top:${Y((a+b)/2)-9}px;font-size:13px;font-weight:900;color:rgba(42,37,48,.55)">${l===0?'0':sgn(l)}</div>`;
+  // pikčasta črta dejanskih procentov
+  let segs=[],cur=[];
+  DAYS.forEach((d,k)=>{if(d.pct==null){if(cur.length)segs.push(cur);cur=[]}else cur.push([PAD+k*CW+CW/2,Y(yU(Math.max(-70,Math.min(70,d.pct))))])});
+  if(cur.length)segs.push(cur);
+  let svg=`<svg width="${Wd}" height="${ch}" style="position:absolute;left:0;top:0;pointer-events:none">`;
+  svg+=`<line x1="0" x2="${Wd}" y1="${Z}" y2="${Z}" stroke="#2a2530" stroke-width="3"/>`;
+  for(const sg of segs){if(sg.length>1)svg+=`<path d="M${sg.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')}" fill="none" stroke="#2a2530" stroke-width="3.5" stroke-dasharray="1 9" stroke-linecap="round" stroke-linejoin="round"/>`}
+  for(const sg of segs)for(const p of sg)svg+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="8" fill="#fff" stroke="#2a2530" stroke-width="3"/>`;
+  svg+='</svg>';
+  const cols=DAYS.map((d,k)=>{const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
+    return`<button class="bc${d.today?' td':''}" data-d="${k}" style="height:${H}px;width:${CW}px!important"><div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
+  const sc=$('bars');
+  sc.innerHTML=`<div class="bin" style="height:${H}px;width:${Wd}px;padding:0"><div style="position:absolute;left:0;top:0;width:${Wd}px;height:${ch}px">${bg}</div>${svg}<div style="position:sticky;left:0;width:0;height:${ch}px;z-index:2">${lab}</div><div style="width:${PAD}px;flex:none"></div>${cols}</div>`;
   if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}}
 
 /* ---------- popravek napovedi za današnjo odpornost ---------- */
@@ -435,8 +450,9 @@ function miniSVG(){
   <path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="${P(org)}" fill="none" stroke="rgba(42,37,48,.3)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
   <path d="${P(cur)}" fill="none" stroke="#b25fe6" stroke-width="2.6" stroke-dasharray="2 5" stroke-linecap="round" opacity=".85"/></svg>`}
+let DGH=12;
 function dayGraph(){
-  const now=Date.now(),t0=dayStart(now),t1=now+60*6e4,W=340,H=260,L=28,R=10,T=12,B=26;
+  const now=Date.now(),t0=now-DGH*36e5,t1=now+3*36e5,W=340,H=260,L=28,R=10,T=12,B=26;
   const act=D.raw.E.filter(e=>e.mills>=t0).map(e=>[e.mills,e.sgv/K]);
   const cur=D.fcStart?adjFc().map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=t1):[];
   const org=adjG()!==1&&D.fcStart?D.fc.map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=t1):[];
@@ -446,10 +462,10 @@ function dayGraph(){
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Današnji graf glukoze">`;
   s+=`<rect x="${L}" y="${y(10)}" width="${W-L-R}" height="${y(3.9)-y(10)}" fill="rgba(120,200,140,.22)"/>`;
   anoms().forEach(a=>{s+=`<rect x="${x(a.s)}" y="${T}" width="${Math.max(3,x(a.e)-x(a.s))}" height="${H-T-B}" fill="${a.type==='hi'?'rgba(255,170,90,.22)':'rgba(255,90,110,.2)'}"/>`});
-  [4,10,15].filter(v=>v<=hi).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
-  for(let h=0;h<=24;h+=3){const t=t0+h*36e5;if(t<=t1)s+=`<text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}
+  [4,10,15,20].filter(v=>v<=hi).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
+  {const st=DGH<=3?1:DGH<=6?1:DGH<=12?2:4,d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=36e5){if(t<t0)continue;const h=new Date(t).getHours();if(h%st===0)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-B}" y2="${H-B+4}" stroke="rgba(42,37,48,.3)"/><text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}}
   s+=`<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H-B}" stroke="rgba(42,37,48,.25)" stroke-dasharray="3 3"/>`;
-  D.raw.tr.filter(t=>ts(t)>=t0).forEach(t=>{const tm=ts(t);
+  D.raw.tr.filter(t=>ts(t)>=t0&&ts(t)<=now).forEach(t=>{const tm=ts(t);
     if(/Bolus/.test(t.eventType||'')&&t.insulin>0&&!t.automatic)s+=`<line x1="${x(tm)}" x2="${x(tm)}" y1="${y(2)-34}" y2="${y(2)}" stroke="#ff9a52" stroke-width="2.4" stroke-linecap="round"/><text x="${x(tm)}" y="${y(2)-38}" font-size="10" font-weight="700" text-anchor="middle" fill="#d9701f">${f1(t.insulin)}</text>`;
     else if(t.carbs>0)s+=`<circle cx="${x(tm)}" cy="${T+9}" r="10" fill="rgba(155,134,242,.35)"/><text x="${x(tm)}" y="${T+13}" font-size="10" font-weight="700" text-anchor="middle" fill="#5d49c4">${Math.round(t.carbs)}</text>`});
   s+=`<path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -458,7 +474,7 @@ function dayGraph(){
   return s+'</svg>'}
 function renderDay(){
   if(!D){$('dg').innerHTML=`<div class="empty">Ni podatkov. Odpri nastavitve na začetnem zaslonu.</div>`;$('an').innerHTML='';return}
-  $('dg').innerHTML=dayGraph();
+  $('dg').innerHTML=`<div class="dgb">${[3,6,12,24].map(h=>`<button data-dgh="${h}" class="${h===DGH?'on':''}">${h} h</button>`).join('')}</div>`+dayGraph();
   const A=anoms();
   $('an').innerHTML=`<h4>Anomalije</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.type==='hi'?'y':'r'}"></div><div><b>${fmtT(a.s)}–${fmtT(a.e)} · ${a.type==='hi'?'visok, vrh':'nizek, najnižja'} ${f1(a.ext)}</b>${a.lines.map(l=>`<p>${l}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Danes brez visokih (nad 10) in nizkih (pod 3,9) vrednosti.</div>`)}
 
@@ -830,5 +846,6 @@ function haptic(){try{if(navigator.vibrate&&navigator.vibrate(14))return}catch(e
 (function(){let last=-1;const sc=$('bars');
  const tick=()=>{const cs=sc.querySelectorAll('.bc');if(!cs.length)return;const w=cs[0].offsetWidth||72,c=Math.round((sc.scrollLeft+sc.clientWidth/2)/w);if(c!==last){if(last!==-1)haptic();last=c}};
  sc.addEventListener('scroll',tick,{passive:true});sc.addEventListener('touchmove',tick,{passive:true});sc.addEventListener('touchstart',tick,{passive:true})})();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dgh]');if(b){DGH=+b.dataset.dgh;renderDay()}});
 buildDays();drawHome();load();setInterval(load,60000);
 </script></body></html>
