@@ -201,7 +201,7 @@ body::after{display:none}
 
 <main id="s-home" class="scr on">
  <div class="top"><div id="demob" style="display:none;margin-right:auto;align-self:center;padding:8px 14px;border:3px solid #2a2530;border-radius:99px;background:#ffc24d;font-weight:800;font-size:13px">DEMO · izmišljeni podatki</div><button class="gl" id="gear" aria-label="Nastavitve"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#2a2530" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
- <section id="chartw"><div class="bars" id="bars"></div></section>
+ <section id="chartw"><div style="font-weight:900;font-size:18px;padding:0 4px 2px;letter-spacing:.2px">Občutljivost na inzulin</div><div class="bars" id="bars"></div></section>
  <div class="grid">
   <div class="col">
    <button class="w sem" data-k="ex"><div class="o n" id="o-ex"></div>telovadba</button>
@@ -211,10 +211,11 @@ body::after{display:none}
   </div>
   <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
  </div>
- <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
- <button class="w wide" id="monthw" data-go="cyc"></button>
+ <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" id="pumpw" style="text-align:left"></button><div class="cw"><span class="cc pf" id="fillc">–</span></div></div>
+ <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
+ <button class="w wide" id="monthw" data-go="cyc"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -222,12 +223,12 @@ body::after{display:none}
  <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Cikel in odpornost</div><span style="width:46px;flex:none"></span></div>
  <div class="w gbox" id="cy1"></div>
  <div class="w gbox" id="cy2"></div>
- <div class="dgb" style="margin:0 0 12px"><button data-cyc="edit">Dnevi menstruacije</button><button data-cyc="load">Naloži zgodovino</button></div>
+ <div class="dgb" style="margin:0 0 12px"><button data-cyc="edit">Koledar</button><button data-cyc="text">Besedilo</button><button data-cyc="load">Zgodovina</button></div>
  <div id="cyst" style="text-align:center;opacity:.7;font-size:13px;margin-bottom:20px"></div>
 </main>
 
 <main id="s-day" class="scr">
- <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Današnji graf</div><span style="width:46px;flex:none"></span></div>
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl"><span id="dtitle">Glukoza</span></div><span style="width:46px;flex:none"></span></div>
  <div class="w gbox" id="dg"></div>
  <div class="w gbox" id="dg2"></div>
  <div class="w gbox" id="an"></div>
@@ -392,7 +393,7 @@ function monthHtml(){
   DAYS.forEach((d,k)=>{if(d.pct==null)flush();else seg.push(x(k).toFixed(1)+','+y(d.pct).toFixed(1))});flush();
   DAYS.forEach((d,k)=>{if(d.pct!=null)g+=`<circle cx="${x(k).toFixed(1)}" cy="${y(d.pct).toFixed(1)}" r="${d.today?4.5:2.6}" fill="${d.today?'#ffb98a':'#2a2530'}" stroke="#2a2530" stroke-width="1.5"/>`});
   const lv=lvl(avg);
-  return`<h4>Trend 30 dni</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${sgn(avg)} %</span><span style="opacity:.7">${Math.abs(avg)<5?'kot pričakovano':(avg>0?'odpornost':'občutljivost')+' (stopnja '+sgn(lv)+')'} · ${v.length} dni</span></div>${g}</svg>`}
+  return`<h4>Trend 30 dni</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${sgn(avg)} %</span><span style="opacity:.7">${Math.abs(avg)<5?'kot pričakovano':(avg>0?'odpornost':'občutljivost')+' (stopnja '+sgn(lv)+')'} · ${v.length} dni</span></div>${cycNow()?`<div style="font-size:13px;font-weight:700;margin-top:2px">${cycNow()}</div>`:''}${g}</svg>`}
 
 /* ---------- popravek napovedi za današnjo odpornost ---------- */
 let CANR=null;
@@ -514,14 +515,14 @@ function dayGraph(){
   return s+'</svg>'}
 function renderDay(){
   if(!D){$('dg').innerHTML=`<div class="empty">Ni podatkov. Odpri nastavitve na začetnem zaslonu.</div>`;$('dg2').innerHTML='';$('an').innerHTML='';$('dcirc').innerHTML='';return}
+  const an=DAYMODE==='an';$('dtitle').textContent=an?'Anomalije':'Glukoza';
+  $('dg').style.display=an?'none':'';$('dcirc').style.display=an?'none':'flex';$('dg2').style.display=an?'':'none';$('an').style.display=an?'':'none';
   const btn=`<div class="dgb">${[3,6,12,24].map(h=>`<button data-dgh="${h}" class="${h===DGH?'on':''}">${h} h</button>`).join('')}</div>`;
-  $('dg').innerHTML=`<h4>Dejansko</h4>`+btn+dayGraph();
+  if(!an){$('dg').innerHTML=btn+dayGraph();const c=countEps(D.raw.E,Date.now()-DGH*36e5);$('dcirc').innerHTML=`<span class="cc hy">${c.lo}</span><span class="cc hr">${c.hi}</span>`;return}
   const ch=bolChips();
-  $('dg2').innerHTML=`<h4>Pričakovano</h4><div style="font-size:12px;opacity:.7;margin:-2px 0 6px">Vijolična: kar je Loop pričakoval 1 h prej · siva: dejansko · obarvano: razlika</div>`+expGraph()+(ch?`<div style="margin-top:8px;font-size:12px;opacity:.7">Označi bolus, ki ga nisi dobila (sum → zagotovo → nazaj). Pričakovana krivulja se preračuna.</div><div>${ch}</div>`:'');
+  $('dg2').innerHTML=btn+`<div style="font-size:12px;opacity:.7;margin:-2px 0 6px">Vijolična: kar je Loop pričakoval 1 h prej · siva: dejansko · obarvano: razlika</div>`+expGraph()+(ch?`<div style="margin-top:8px;font-size:12px;opacity:.7">Označi bolus, ki ga nisi dobila (sum → zagotovo → nazaj). Pričakovana krivulja se preračuna.</div><div>${ch}</div>`:'');
   const A=diffEps(),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
-  $('an').innerHTML=`<h4>Anomalije</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)} · ${a.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(a.mx))} mmol/l</b>${a.L.map(l=>`<p>${esc(l)}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`);
-  const c=countEps(D.raw.E,Date.now()-DGH*36e5);
-  $('dcirc').innerHTML=`<span class="cc hy">${c.lo}</span><span class="cc hr">${c.hi}</span>`}
+  $('an').innerHTML=`<h4>Odstopanja</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)} · ${a.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(a.mx))} mmol/l</b>${a.L.map(l=>`<p>${esc(l)}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`)}
 
 /* ---------- stolpec: dejansko proti pričakovanemu ---------- */
 function tddBar(i){
@@ -667,7 +668,7 @@ function renderCyc(){
       b+=`<rect x="${cx-18}" y="${up?bz-h:bz}" width="36" height="${h}" rx="8" fill="${up?'#e8a06a':'#9c8bdc'}" stroke="#2a2530" stroke-width="3"/><text x="${cx}" y="${up?bz-h-5:bz+h+14}" font-size="12" font-weight="800" text-anchor="middle" fill="#2a2530">${sgn(m)}</text>`}
     b+=`<text x="${cx}" y="${BH-14}" font-size="12" font-weight="800" text-anchor="middle" fill="#2a2530">${o.l}</text><text x="${cx}" y="${BH-2}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.6)">${o.v.length} dni</text>`});
   b+='</svg>';
-  $('cy2').innerHTML=`<h4>Povprečje po dnevu cikla</h4>${b}<p style="margin:6px 0 0">${best&&best.m>=5?`Najbolj odporna: dnevi ${best.l} cikla (${sgn(best.m)} %, ${best.n} dni).`:'Za zdaj ni jasne faze z večjo odpornostjo.'}</p>`}
+  $('cy2').innerHTML=`<h4>Povprečje po dnevu cikla</h4>${b}<p style="margin:6px 0 0">${best&&best.m>=5?`Najbolj odporna: dnevi ${best.l} cikla (${sgn(best.m)} %, ${best.n} dni).`:'Za zdaj ni jasne faze z večjo odpornostjo.'}</p><p style="margin:8px 0 0;font-size:14px"><b>Po fazah (ocena):</b> ${phaseStats(P)}</p><p style="margin:4px 0 0;font-size:12px;opacity:.65">Ovulacijo ocenim 14 dni pred naslednjo menstruacijo, samo pri ciklih 21–38 dni.</p>`}
 async function loadLong(){
   if(!S.token||!PROF||FWB){$('cyst').textContent=!PROF?'Najprej odpri začetni zaslon, da se naloži profil.':'Nalaganje že teče.';return}
   FWB=true;let miss=0,done=0;
@@ -684,7 +685,8 @@ async function loadLong(){
   }finally{FWB=false;try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){};$('cyst').textContent=`Naloženo (${done} novih dni).`;if(SCR==='cyc')renderCyc()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cyc]');if(!b)return;
   if(b.dataset.cyc==='load')loadLong();
-  else if(b.dataset.cyc==='edit')openSheet(`<h3>Dnevi menstruacije</h3><p style="opacity:.7;font-size:14px">Ena vrstica na menstruacijo: datum začetka in število dni, npr. <b>15.10. 3</b>. Podatki ostanejo samo v tvojem telefonu.</p><textarea id="cyta" rows="8" style="width:100%;font:inherit;font-size:16px;padding:10px;border:3px solid #2a2530;border-radius:16px;box-sizing:border-box">${cycText()}</textarea><div class="row"><button class="go" data-cyc="save">Shrani</button></div>`);
+  else if(b.dataset.cyc==='edit'){CAL=null;openSheet(calHtml())}
+  else if(b.dataset.cyc==='text')openSheet(`<h3>Dnevi menstruacije</h3><p style="opacity:.7;font-size:14px">Ena vrstica na menstruacijo: datum začetka in število dni, npr. <b>15.10. 3</b>. Podatki ostanejo samo v tvojem telefonu.</p><textarea id="cyta" rows="8" style="width:100%;font:inherit;font-size:16px;padding:10px;border:3px solid #2a2530;border-radius:16px;box-sizing:border-box">${cycText()}</textarea><div class="row"><button class="go" data-cyc="save">Shrani</button></div>`);
   else if(b.dataset.cyc==='save'){CYC=parseCyc($('cyta').value);try{localStorage.setItem(CKEY,JSON.stringify(CYC))}catch(x){}closeSheet();renderCyc();renderBars()}});
 
 
@@ -797,8 +799,8 @@ function expGraph(){
   s+=`<path d="${P(exp)}" fill="none" stroke="#7b5bd6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
   if(!exp.length)s+=`<text x="${W/2}" y="${H/2}" font-size="12" text-anchor="middle" fill="rgba(42,37,48,.6)">Ni Loopovih napovedi za to obdobje.</text>`;
   return s+'</svg>'}
-function diffEps(){
-  const now=Date.now(),t0=now-DGH*36e5,exp=expSeries(t0,now),am=new Map(D.raw.E.filter(e=>e.mills>=t0).map(e=>[Math.round(e.mills/3e5),e.sgv/K])),eps=[];
+function diffEps(hrs){
+  const now=Date.now(),t0=now-(hrs||DGH)*36e5,exp=expSeries(t0,now),am=new Map(D.raw.E.filter(e=>e.mills>=t0).map(e=>[Math.round(e.mills/3e5),e.sgv/K])),eps=[];
   let c=null;const close=()=>{if(c&&c.e-c.s>=20*6e4)eps.push(c);c=null};
   for(const [t,v] of exp){const a=am.get(Math.round(t/3e5));if(a==null)continue;const d=a-v;
     if(Math.abs(d)>=2&&(!c||Math.sign(d)===c.sg)){if(!c)c={s:t,e:t,sg:Math.sign(d),mx:d};else{c.e=t;if(Math.abs(d)>Math.abs(c.mx))c.mx=d}}
@@ -864,6 +866,56 @@ document.addEventListener('click',e=>{
   else{const v=$('pp-start').value;if(v)PUMP.start=new Date(v).getTime();const u=parseFloat($('pp-fill').value);if(isFinite(u)){const old=PUMP.fill;if(!old||old.u!==u)PUMP.fill={u,t:Date.now()}}PUMP.life=+$('pp-life').value||72;PUMP.grace=+$('pp-grace').value||0}
   savePump();closeSheet();pumpWidget()});
 
+
+let DAYMODE='day';
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.dataset.go==='day')DAYMODE=g.id==='anw'?'an':'day'},true);
+function anWidget(){
+  const el=$('anw');if(!el)return;if(!D||!D.raw){el.innerHTML='<h4>Anomalije</h4><p>Ni podatkov.</p>';return}
+  let A=[];try{A=diffEps(24)}catch(e){}
+  const big=A.some(a=>Math.abs(a.mx)>=3.5),n=A.length;
+  const bg=n===0?'#a8e6a1':big?'#ffe08a':'';
+  if(bg){el.style.setProperty('background',bg,'important');el.style.setProperty('background-image','none','important')}else{el.style.removeProperty('background');el.style.removeProperty('background-image')}
+  const last=A[A.length-1],fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+  el.innerHTML=`<h4>Anomalije</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${n}</span><span style="opacity:.75">${n===0?'Vse po pričakovanju (24 h)':n===1?'odstopanje v 24 h':'odstopanj v 24 h'}</span></div>${last?`<p style="margin-top:4px">Zadnje ${fm(last.s)}: ${last.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(last.mx))} mmol/l.</p>`:''}`}
+
+
+/* ---------- koledar menstruacije in faze ---------- */
+const dMid=(y,m,d)=>new Date(y,m,d).getTime();
+function periodSet(){const st=new Set();for(const r of CYC){const d=new Date(r.s);for(let k=0;k<r.n;k++)st.add(dMid(d.getFullYear(),d.getMonth(),d.getDate()+k))}return st}
+function setToCyc(st){const a=[...st].sort((x,y)=>x-y),out=[];let cur=null;
+  for(const t of a){const d=new Date(t);if(cur&&dMid(d.getFullYear(),d.getMonth(),d.getDate()-1)===cur.last){cur.n++;cur.last=t}else{if(cur)out.push({s:cur.s,n:cur.n});cur={s:t,last:t,n:1}}}
+  if(cur)out.push({s:cur.s,n:cur.n});return out}
+let CAL=null;
+function calHtml(){
+  if(!CAL){const n=new Date();CAL={y:n.getFullYear(),m:n.getMonth()}}
+  const st=periodSet(),first=new Date(CAL.y,CAL.m,1),off=(first.getDay()+6)%7,dim=new Date(CAL.y,CAL.m+1,0).getDate(),today=dayStart(Date.now()),MN=['januar','februar','marec','april','maj','junij','julij','avgust','september','oktober','november','december'];
+  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+  for(let d=1;d<=dim;d++){const ms=dMid(CAL.y,CAL.m,d),on=st.has(ms),fut=ms>today;
+    cells+=`<button ${fut?'disabled':`data-cal="${ms}"`} style="font:inherit;font-weight:800;font-size:15px;height:42px;width:42px;margin:0 auto;border-radius:50%;border:3px solid ${ms===today?'#2a2530':'transparent'};background:${on?'#ff8f9c':'#fff'};color:#2a2530;opacity:${fut?.35:1}">${d}</button>`}
+  return`<h3 style="display:flex;justify-content:space-between;align-items:center"><button data-calnav="-1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">‹</button><span>${MN[CAL.m]} ${CAL.y}</span><button data-calnav="1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">›</button></h3>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;font-weight:800;opacity:.6;margin-bottom:4px">${['P','T','S','Č','P','S','N'].map(x=>`<span>${x}</span>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${cells}</div>
+  <p style="font-size:13px;opacity:.7;margin-top:8px">Tapni dan menstruacije, da ga označiš. Ponovni tap ga odznači.</p><div class="row"><button class="go" data-sa="close">Končano</button></div>`}
+document.addEventListener('click',e=>{
+  const n=e.target.closest('[data-calnav]');
+  if(n){CAL.m+=+n.dataset.calnav;if(CAL.m<0){CAL.m=11;CAL.y--}if(CAL.m>11){CAL.m=0;CAL.y++}$('sheet').innerHTML=calHtml();return}
+  const c=e.target.closest('[data-cal]');if(!c)return;
+  const st=periodSet(),ms=+c.dataset.cal;if(st.has(ms))st.delete(ms);else st.add(ms);
+  CYC=setToCyc(st);try{localStorage.setItem(CKEY,JSON.stringify(CYC))}catch(x){}
+  $('sheet').innerHTML=calHtml();if(SCR==='cyc')renderCyc();renderBars()},true);
+function avgLen(){const d=[];for(let i=1;i<CYC.length;i++)d.push(Math.round((CYC[i].s-CYC[i-1].s)/864e5));if(!d.length)return null;d.sort((a,b)=>a-b);return d[d.length>>1]}
+function phaseOf(ms){
+  const d=cycDay(ms);if(d==null)return null;if(isPer(ms))return'M';
+  let st=null,nx=null;for(const r of CYC){if(r.s<=ms+36e5)st=r.s;else if(nx==null)nx=r.s}
+  const len=nx?Math.round((nx-st)/864e5):avgLen();if(!len||len<21||len>38)return'N';
+  const ov=len-14;return d<ov-1?'F':d<=ov+1?'O':'L'}
+const PH={M:'menstruacija',F:'folikularna faza',O:'okoli ovulacije',L:'lutealna faza',N:'faza negotova'};
+function cycNow(){if(!CYC.length)return'';const d=cycDay(Date.now());if(d==null)return'';const p=phaseOf(Date.now());return`Dan ${d} cikla · ${PH[p]}${p==='F'||p==='O'||p==='L'?' (ocena)':''}`}
+function phaseStats(P){
+  const g={M:[],F:[],O:[],L:[]};for(const p of P){const ph=phaseOf(p.ms);if(g[ph])g[ph].push(p.pct)}
+  const parts=['M','F','O','L'].filter(k=>g[k].length).map(k=>`${PH[k]}: ${sgn(Math.round(g[k].reduce((a,b)=>a+b,0)/g[k].length))} % (${g[k].length} dni)`);
+  return parts.length?parts.join(' · '):'Faz ni mogoče oceniti: cikli so prekratki ali predolgi.'}
+
 /* ---------- domov ---------- */
 function drawHome(){
   drawWeek();
@@ -874,7 +926,7 @@ function drawHome(){
   buildDays();const p=TODAY.pct;
   $('pbig').textContent=p==null?'—':sgn(p)+' %';
   $('plab').textContent=p==null?(D?'premalo podatkov':'ni podatkov'):Math.abs(p)<5?'kot pričakovano':(p>0?'odpornost':'občutljivost')+' · 24 h';
-  renderBars();canWidget();pumpWidget();$('reptxt').innerHTML=reportHtml();$('boltxt').innerHTML=bolHtml()}
+  renderBars();canWidget();pumpWidget();anWidget();$('reptxt').innerHTML=reportHtml();$('boltxt').innerHTML=bolHtml()}
 function refresh(){drawHome();if(SCR==='day')renderDay();if(SCR==='food')renderFolder()}
 async function load(){
   if(!S.token){$('reptxt').textContent='Odpri nastavitve (⚙︎) in dodaj žeton ali poskusi Demo.';return}
