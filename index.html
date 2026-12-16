@@ -709,12 +709,14 @@ function flagDoses(){const now=Date.now();return Object.keys(FL).map(Number).fil
 function cannula(){
   const none=(t)=>({c:'n',t:'Kanila',r:[t]});
   if(!D||!D.raw)return none('Ni podatkov.');
-  {const fd=flagDoses();if(fd.length){const sure=fd.some(d=>d.lv===2),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+  {const fd=flagDoses();if(fd.length){const ps=Math.max(PUMPEV||0,PUMP.start||0);
+    if(ps&&fd.every(d=>d.t<ps))return{c:'g',t:'Kanila',user:true,fail:{t:Math.min(...fd.map(d=>d.t))},r:['Črpalka je bila zamenjana po označenih bolusih.','Napoved še računam brez inzulina, ki ga nisi dobila, dokler ne poteče njegov učinek.']};
+    const sure=fd.some(d=>d.lv===2),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
     return{c:sure?'r':'y',t:'Kanila',user:true,fail:{t:Math.min(...fd.map(d=>d.t))},r:[`Ročno označeno: ${fd.map(d=>fm(d.t)+' ('+(d.lv===2?'zagotovo, 0 %':'sum, šteje 50 %')+')').join(', ')}.`,'Napoved in odpornost računam brez inzulina, ki ga verjetno nisi dobila.']}}}
   const now=Date.now(),E=D.raw.E,tr=D.raw.tr,mr=medResp();
   if(mr.m==null||mr.m>-.15)return none(`Še se učim, kako hitro ti pade sladkor po bolusu (${mr.n} primerov, potrebnih 5).`);
   const carbs=tr.filter(x=>x.carbs>0).map(ts).filter(isFinite);
-  const bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=2).map(x=>({t:ts(x),u:+x.insulin})).filter(x=>isFinite(x.t)&&now-x.t>=30*6e4&&now-x.t<=150*6e4).sort((a,b)=>b.t-a.t);
+  const bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=2).map(x=>({t:ts(x),u:+x.insulin})).filter(x=>isFinite(x.t)&&x.t>=Math.max(PUMPEV||0,PUMP.start||0)&&now-x.t>=30*6e4&&now-x.t<=150*6e4).sort((a,b)=>b.t-a.t);
   for(const b of bs){
     if(carbs.some(c=>c>=b.t-30*6e4&&c<=now))continue; // hrana zamegli sliko
     const g0=gAt(E,b.t);if(g0==null)continue;
