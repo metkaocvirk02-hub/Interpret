@@ -239,7 +239,7 @@ let S={url:'',token:''},D=null,SCR='home',NAV=['home'],SIG={};
 try{Object.assign(S,JSON.parse(localStorage.getItem('interpret')||'{}'))}catch(e){}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f1=x=>x.toFixed(1).replace('.',',');
-const lvl=p=>{const a=Math.abs(p),l=a<10?0:a<20?1:a<40?2:3;return p<0?-l:l};
+const lvl=p=>{const a=Math.abs(p),l=a<5?0:a<20?1:a<40?2:3;return p<0?-l:l};
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
 const ts=x=>Date.parse(x.timestamp||x.created_at);
 const fmtD=ms=>new Date(ms).toLocaleDateString('sl-SI',{day:'numeric',month:'numeric'});
@@ -778,7 +778,7 @@ document.addEventListener('click',e=>{
   const bc=e.target.closest('.bc[data-d]');
   if(bc){const d=DAYS[+bc.dataset.d];if(!d)return;
     const dn=new Date(d.ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
-    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<10?'kot pričakovano (stopnja 0)':(d.pct>0?'večja odpornost':'večja občutljivost')+' (stopnja '+sgn(lvl(d.pct))+' od 3)'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (D ${f1(d.i.ba)} + H ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<5?'kot pričakovano (stopnja 0)':(d.pct>0?'večja odpornost':'večja občutljivost')+' (stopnja '+sgn(lvl(d.pct))+' od 3)'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (D ${f1(d.i.ba)} + H ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='open'){FV.id=b.dataset.id;FV.filter='all';go('food');const f=curF();if(f)fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
   else if(a==='fg'){FV.g=b.dataset.g;renderList()}

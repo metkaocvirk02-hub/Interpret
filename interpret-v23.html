@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="sl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Interpret">
+<title>Interpret</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:#2a2530;background:#cfe8ff;overflow:hidden}
+#bg{position:fixed;inset:0;background:
+ radial-gradient(60% 38% at 8% 6%,#eaf7ff 0,transparent 70%),
+ radial-gradient(55% 36% at 96% 22%,#d9dcff 0,transparent 70%),
+ radial-gradient(70% 38% at 38% 52%,#bde2ff 0,transparent 72%),
+ radial-gradient(60% 38% at 92% 90%,#ffe1cd 0,transparent 70%),
+ radial-gradient(60% 34% at 6% 86%,#f2d9ff 0,transparent 70%),
+ linear-gradient(180deg,#c3e6ff,#d7ecff)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:40;opacity:.14;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+.sp{position:fixed;opacity:0;animation:tw 5.5s ease-in-out infinite;z-index:1;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 12px rgba(255,255,255,.7))}
+.sp::before{content:"";position:absolute;inset:0;background:#fff;clip-path:polygon(50% 0,58.5% 41.5%,100% 50%,58.5% 58.5%,50% 100%,41.5% 58.5%,0 50%,41.5% 41.5%)}
+@keyframes tw{0%,100%{opacity:0;transform:scale(.4) rotate(-20deg)}45%,55%{opacity:1;transform:scale(1) rotate(0)}}
+@media (prefers-reduced-motion:reduce){.sp{animation:none;opacity:.8}.o{animation:none!important}}
+
+.scr{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;display:none;z-index:2;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 120px;-webkit-overflow-scrolling:touch}
+.scr.on{display:block}
+
+/* glass */
+.w,.gl,.fc,.mk,.fbk button{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(255,255,255,.8)}
+.w{display:block;width:100%;text-align:left;color:inherit;position:relative;border-radius:30px;padding:16px 18px;
+ background:linear-gradient(155deg,rgba(255,238,212,.94),rgba(255,221,178,.72));
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -12px 20px rgba(255,255,255,.14),0 14px 34px rgba(70,110,150,.2)}
+.w h4{margin:0 0 8px;font-size:13px;font-weight:700;opacity:.6}
+.w p{margin:6px 0;font-size:14.5px;line-height:1.5}
+.pk{background:linear-gradient(155deg,rgba(255,206,172,.96),rgba(255,176,128,.78))}
+.gl,.fc,.mk,.fbk button{background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.28));
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -10px 16px rgba(255,255,255,.16),0 10px 26px rgba(60,90,130,.14)}
+.gl{width:46px;height:46px;border-radius:50%;flex:none;font-size:21px;display:flex;align-items:center;justify-content:center}
+.fc{flex:none;padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px}
+.fc.on{background:linear-gradient(155deg,rgba(255,255,255,.98),rgba(255,255,255,.65));outline:2px solid rgba(255,160,90,.8)}
+.top{display:flex;justify-content:flex-end;height:48px}
+.hdr{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.ttl{flex:1;min-width:0;text-align:center;padding:14px 18px;border-radius:999px;font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* home: bars */
+#chartw{position:relative;margin:0 -16px 14px}
+.bars{overflow-x:auto;scrollbar-width:none}
+.bars::-webkit-scrollbar{display:none}
+.bin{position:relative;display:flex;width:max-content;padding:0 12px;height:372px}
+.zl{position:absolute;left:0;right:0;top:140px;height:2px;background:rgba(42,37,48,.2);border-radius:2px}
+.bc{position:relative;flex:none;width:60px;height:372px}
+.br{position:absolute;left:8px;right:8px;border-radius:18px;border:1px solid rgba(255,255,255,.75)}
+.br.up{background:linear-gradient(180deg,#ffcb9b,#ff8f4d);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 10px 22px rgba(255,140,70,.3)}
+.br.dn{background:linear-gradient(180deg,#c8b8ff,#9b86f2);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 10px 22px rgba(130,100,240,.28)}
+.bv{position:absolute;left:0;right:0;text-align:center;font-size:12px;font-weight:700}
+.bl{position:absolute;left:0;right:0;top:296px;text-align:center;font-size:14px;font-weight:600}
+.bl small{display:block;font-size:10px;opacity:.55;font-weight:500;margin-top:2px}
+.bc.td .bl{font-weight:800}
+.bc.td .br{outline:2px solid #fff;outline-offset:2px}
+.nd{position:absolute;left:31px;top:135px;width:10px;height:10px;border-radius:50%;background:rgba(42,37,48,.25)}
+.axl{position:absolute;left:22px;font-size:11px;font-weight:600;opacity:.5;z-index:3;pointer-events:none}
+.axl.a1{top:4px}.axl.a2{top:268px}
+
+/* home: widgets */
+.grid{display:grid;grid-template-columns:1fr 1.12fr;gap:12px;margin-bottom:12px}
+.col{display:flex;flex-direction:column;gap:10px}
+.sem{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:999px;font-size:17px;font-weight:600}
+.o{position:relative;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.55);transition:box-shadow .6s}
+.o::after{content:"";position:absolute;top:9%;left:15%;width:40%;height:26%;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(2px)}
+.o.r{background:radial-gradient(circle at 34% 28%,#ffd9da 0%,#ff7e84 40%,#e5383f 100%);box-shadow:0 8px 20px rgba(255,90,95,.5);animation:pu 2.4s ease-in-out infinite}
+.o.y{background:radial-gradient(circle at 34% 28%,#fff3c9 0%,#ffc968 42%,#f29a1c 100%);box-shadow:0 8px 20px rgba(255,187,77,.5);animation:pu 3.4s ease-in-out infinite}
+.o.g{background:radial-gradient(circle at 34% 28%,#f4ffe6 0%,#b4ff9e 42%,#5fd66c 100%);box-shadow:0 8px 20px rgba(130,235,130,.5)}
+.o.n{background:radial-gradient(circle at 34% 28%,#faf7ee 0%,#e2ded2 50%,#c4bfb0 100%)}
+@keyframes pu{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+#pw{padding:14px 14px 8px}
+#pbig{font-size:46px;font-weight:700;letter-spacing:-1.5px;line-height:1}
+#plab{font-size:13px;opacity:.65;margin:5px 0 4px}
+#mini svg{display:block;width:100%;height:auto}
+.wide{margin-bottom:12px}
+.wide p{margin:0}
+
+/* day */
+.gbox{margin-bottom:12px;padding:14px 12px}
+.gbox svg{display:block;width:100%;height:auto}
+.an{display:flex;gap:12px;padding:12px 6px;border-top:1px solid rgba(255,255,255,.65)}
+.an:first-of-type{border-top:0}
+.an .o{width:30px;height:30px;margin-top:2px}
+.an b{font-size:14px}
+.an p{margin:3px 0 0;font-size:13.5px;line-height:1.45}
+.empty{padding:26px 14px;text-align:center;font-size:14.5px;line-height:1.55;opacity:.7}
+
+/* foods */
+.srch{flex:1;min-width:0;padding:15px 22px;border-radius:999px;font-size:16px;outline:none;background:linear-gradient(155deg,rgba(255,238,212,.94),rgba(255,221,178,.72));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.8);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),0 14px 34px rgba(70,110,150,.2)}
+.srch::placeholder{color:rgba(42,37,48,.45)}
+.fchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.fchips::-webkit-scrollbar{display:none}
+.fp{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-bottom:10px;padding:19px 24px;border-radius:999px;font-weight:700;font-size:17px;text-align:left;
+ background:linear-gradient(155deg,rgba(255,206,172,.96),rgba(255,176,128,.78));border:1px solid rgba(255,255,255,.8);
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -10px 16px rgba(255,255,255,.16),0 12px 28px rgba(255,140,80,.22)}
+.fp small{font-weight:600;opacity:.6;font-size:12px;text-align:right}
+.mk{display:block;width:100%;margin:6px 0 10px;padding:16px 18px;border-radius:99px;font-weight:600;text-align:center}
+.fbk{display:flex;gap:10px;padding-top:20px}
+.fbk button{flex:1;padding:13px;border-radius:99px;font-size:13px;font-weight:600}
+.fs{margin:20px 8px 8px;font-size:13px;font-weight:700;opacity:.55}
+.fwarn{margin:6px 8px;font-size:12.5px;opacity:.6;line-height:1.45}
+.big{font-size:16px!important;font-weight:700}
+.cr{font-size:13.5px;line-height:1.5;margin-top:4px}
+.li{display:flex;gap:12px;align-items:center;background:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.4));border:1px solid rgba(255,255,255,.85);border-radius:24px;margin-bottom:10px;padding:12px;box-shadow:0 8px 22px rgba(70,100,140,.12);text-align:left;width:100%}
+.li.ex{opacity:.45}
+.mini{width:96px;height:40px;flex:none;border-radius:10px;background:rgba(255,255,255,.6)}
+.lt{font-size:14px;min-width:0}
+.ls{font-size:12.5px;opacity:.7;margin-top:3px}
+.tg{display:inline-block;margin:5px 5px 0 0;padding:4px 10px;border-radius:99px;background:rgba(155,134,242,.18);font-size:11.5px;font-weight:600}
+#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom,0px));padding:17px 30px;border-radius:99px;font-weight:700;font-size:16px;z-index:7;display:none;
+ background:linear-gradient(155deg,rgba(255,214,150,.97),rgba(255,160,80,.8));border:1px solid rgba(255,255,255,.85);
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),0 14px 32px rgba(255,150,60,.45)}
+
+/* sheet */
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:88dvh;overflow-y:auto;background:rgba(255,255,255,.96);border-radius:28px 28px 0 0;padding:24px 22px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .3s;z-index:20;box-shadow:0 -8px 30px rgba(40,50,80,.2)}
+#sheet.open{transform:none}
+#sheet h3{margin:0 0 8px;font-size:22px}
+#sheet p{margin:6px 0;font-size:15px;line-height:1.45}
+label{display:block;font-size:13px;margin:12px 0 4px;opacity:.7}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:14px;border:1px solid #e3ddd3;background:#fff}
+.row{display:flex;gap:10px;margin-top:16px}
+.row button{flex:1;padding:14px;border-radius:99px;background:#f0ece4;font-weight:600}
+.row .go{background:#ffb871}
+.row .dg{background:#ffe1e3}
+small{display:block;margin-top:10px;font-size:12px;opacity:.6;line-height:1.4}
+.opt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:16px;background:#f6f2ea;margin-bottom:8px;font-weight:600;font-size:14px}
+.opt small{display:inline;margin:0 0 0 6px;font-weight:500}
+.opt.on{background:#ffe3bd;outline:2px solid #ffb871}
+.cxs{display:flex;flex-wrap:wrap;gap:8px}
+.cx{padding:9px 14px;border-radius:99px;background:#f0ece4;font-size:13px;font-weight:600}
+.cx.on{background:#ffb871}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#shade{position:fixed;inset:0;background:rgba(30,40,70,.25);z-index:19;display:none}
+#shade.on{display:block}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 16px);transform:translate(-50%,-20px);background:#2a2530;color:#fff;padding:12px 18px;border-radius:99px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:all .3s;z-index:50;max-width:90%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* v9: flat + thick outlines */
+:root{--ol:3px solid #2a2530}
+body::after{display:none}
+#bg{background:#bfe0ff}
+.w,.gl,.fc,.mk,.fbk button,.fp,.srch,.li,#fab{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border:var(--ol)!important}
+.w{background:#ffe2c2!important}
+.pk,.fp{background:#ffb98a!important}
+.gl,.mk,.fbk button{background:#fff!important}
+.fc{background:#fff!important}
+.fc.on{background:#ffb98a!important;outline:0!important}
+.srch{background:#ffe2c2!important}
+.li{background:#fff!important}
+#fab{background:#ffb98a!important}
+.mini{background:#fff!important}
+.o{border:3px solid #2a2530!important;box-shadow:none!important}
+.o::after{display:none}
+.o.r{background:#ff6b70!important}.o.y{background:#ffc24d!important}.o.g{background:#7fe08a!important}.o.n{background:#e6e1d6!important}
+.br{border:3px solid #2a2530!important;box-shadow:none!important;border-radius:20px!important;left:5px!important;right:5px!important}
+.br.up{background:#ff9a52!important}.br.dn{background:#b9a6ff!important}
+.bc{width:72px!important}
+.bc.td .br{outline:0!important}
+.bc.td .bl{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.zl{height:3px!important;background:#2a2530!important;opacity:.8}
+.bv{font-weight:800!important;font-size:13px!important}
+.bl{font-size:16px!important;font-weight:700!important}
+.an{border-top:2px solid #2a2530!important}
+.gbox svg rect[fill*="120,200,140"]{fill:rgba(120,200,140,.35)}
+.sp{display:none}
+#sheet{border-top:var(--ol)}
+.tg{border:2px solid #2a2530;background:#fff!important}
+
+.bars{overflow-y:hidden!important;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.bc{scroll-snap-align:center}
+.gl{border-width:3px!important}
+.gl svg{display:block}
+
+#chartw,.bars,.bc{touch-action:pan-x!important}
+.bars{overscroll-behavior:contain;cursor:grab;user-select:none;-webkit-user-select:none}
+#chartw{overflow:visible}.bars{padding-bottom:10px}.bl small{font-size:12px!important;opacity:.8!important}
+.bars{scroll-snap-type:x mandatory!important}
+.w h4{font-size:18px!important;font-weight:900!important;opacity:1!important;color:#2a2530;letter-spacing:.2px;margin-bottom:10px!important}
+.sem,.fp,.ttl{font-weight:800!important}
+#sheet h3{font-weight:900}
+.rep{display:flex;gap:12px;align-items:center}.rep .rt{flex:1;min-width:0}
+.cs{display:flex;flex-direction:column;gap:10px;flex:none}
+.cc{width:74px;height:74px;border-radius:50%;border:3px solid #2a2530;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:26px;line-height:1}
+.cc small{display:block;font-size:10px;font-weight:700;margin:3px 0 0;opacity:.75}
+.cc.hy{background:#ff9aa0}.cc.hr{background:#ffd75e}
+.reprow{display:flex;gap:12px;margin-bottom:12px;align-items:stretch}
+.w.cw{width:auto;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:14px 12px}
+.cc.hr{background:#fff08a}
+.cw{width:auto;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:none!important;border:0!important;box-shadow:none!important;padding:0}
+.bin,.bc{height:auto}
+</style></head>
+<body>
+<div id="bg"></div>
+
+<main id="s-home" class="scr on">
+ <div class="top"><div id="demob" style="display:none;margin-right:auto;align-self:center;padding:8px 14px;border:3px solid #2a2530;border-radius:99px;background:#ffc24d;font-weight:800;font-size:13px">DEMO · izmišljeni podatki</div><button class="gl" id="gear" aria-label="Nastavitve"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#2a2530" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
+ <section id="chartw"><div class="bars" id="bars"></div></section>
+ <div class="grid">
+  <div class="col">
+   <button class="w sem" data-k="ex"><div class="o n" id="o-ex"></div>telovadba</button>
+   <button class="w sem" data-k="me"><div class="o n" id="o-me"></div>obrok</button>
+   <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
+  </div>
+  <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
+ </div>
+ <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
+ <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
+</main>
+
+<main id="s-day" class="scr">
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Današnji graf</div><span style="width:46px;flex:none"></span></div>
+ <div class="w gbox" id="dg"></div>
+ <div class="w gbox" id="an"></div>
+</main>
+
+<main id="s-foods" class="scr">
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><input id="fq" class="srch" placeholder="Išči živilo …" autocomplete="off" autocapitalize="off"><button class="gl" data-act="create" aria-label="Nova mapa"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#2a2530" stroke-width="3.4" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button></div>
+ <div class="fchips" id="gf"></div>
+ <div id="fres"></div>
+ <div class="fbk"><button data-act="export">Izvozi kopijo</button><button data-act="import">Uvozi kopijo</button><input type="file" id="ffile" accept="application/json,.json" hidden></div>
+</main>
+
+<main id="s-food" class="scr">
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w pk ttl" id="ft"></div><button class="gl" data-act="menu" aria-label="Meni"><svg viewBox="0 0 24 24" width="24" height="24" fill="#2a2530"><circle cx="5" cy="12" r="2.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="19" cy="12" r="2.6"/></svg></button></div>
+ <div id="ff"></div>
+</main>
+<button id="fab" data-act="newlog">+ Nov vnos</button>
+
+<div id="shade"></div><div id="sheet"></div><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),K=18.016;
+let S={url:'',token:''},D=null,SCR='home',NAV=['home'],SIG={};
+try{Object.assign(S,JSON.parse(localStorage.getItem('interpret')||'{}'))}catch(e){}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=x=>x.toFixed(1).replace('.',',');
+const lvl=p=>{const a=Math.abs(p),l=a<5?0:a<20?1:a<40?2:3;return p<0?-l:l};
+const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+const ts=x=>Date.parse(x.timestamp||x.created_at);
+const fmtD=ms=>new Date(ms).toLocaleDateString('sl-SI',{day:'numeric',month:'numeric'});
+const fmtT=ms=>new Date(ms).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+const dayMs=i=>{const d=new Date(dayStart(Date.now()));d.setDate(d.getDate()-i);return d.getTime()};
+const dayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
+const dkey=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+
+/* ---------- Nightscout ---------- */
+async function getEntries(a,b,cnt){const iso=x=>new Date(x).toISOString(),w=2*36e5;
+  let r=[];try{r=await q(`/api/v1/entries.json?find[dateString][$gte]=${iso(a-w)}&find[dateString][$lte]=${iso(b+w)}&count=${cnt||1000}`)}catch(e){}
+  if(!r||!r.length)r=await q(`/api/v1/entries.json?find[date][$gte]=${a}&find[date][$lte]=${b}&count=${cnt||1000}`);
+  r.forEach(e=>{e.mills=e.mills||e.date||Date.parse(e.dateString||e.sysTime)});return r}
+async function q(p){const r=await fetch(S.url.replace(/\/+$/,'')+p+(p.includes('?')?'&':'?')+'token='+encodeURIComponent(S.token));if(!r.ok)throw new Error(r.status);return r.json()}
+function prep(en,ds,tr,site){
+  en.forEach(e=>{e.mills=e.mills||e.date||Date.parse(e.dateString||e.sysTime)});
+  en=en.filter(e=>e.type==='sgv'&&e.sgv).sort((a,b)=>a.mills-b.mills);
+  const E=[];for(const e of en)if(!E.length||e.mills-E[E.length-1].mills>90000)E.push(e);
+  ds=ds.filter(d=>d.loop&&d.loop.predicted&&d.loop.predicted.values).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+  return{E,ds,tr,site}
+}
+function gAt(E,ms){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<ms)lo=m+1;else hi=m}let b=null,bd=1e9;for(const i of[lo-1,lo]){const e=E[i];if(e){const d=Math.abs(e.mills-ms);if(d<bd){bd=d;b=e}}}return b&&bd<=150000?b.sgv:null}
+const sens=(d,w)=>sensRange(d,Date.now()-w*36e5,Infinity);
+function sensRange(d,from,to){
+  const carbs=d._c||(d._c=d.tr.filter(t=>t.carbs>0).map(ts));
+  let num=0,den=0,n=0;
+  for(const s of d.ds){
+    const st=Date.parse(s.loop.predicted.startDate);if(st<from||st>=to)continue;
+    if(carbs.some(c=>st>=c-30*6e4&&st<=c+240*6e4))continue;
+    const v=s.loop.predicted.values;
+    for(const h of[6,12]){
+      const a=gAt(d.E,st+h*3e5);if(a==null||v[h]==null)continue;
+      const dp=v[h]-v[0],da=a-v[0];if(Math.abs(dp)<5)continue;
+      num+=da*dp;den+=dp*dp;n++}
+  }
+  if(n<6)return{pct:null,n};
+  return{pct:Math.round((1-Math.min(2,Math.max(.3,num/den)))*100),n}
+}
+
+/* ---------- TDD: dejanski inzulin proti pričakovanemu (profil + ICR) ---------- */
+let PROF=null;
+const gOf=p=>Math.min(2,Math.max(.3,1/(1+p/100)));
+function parseProf(r){try{const p=Array.isArray(r)?r[0]:r;const st=p.store||{};const nm=p.defaultProfile&&st[p.defaultProfile]?p.defaultProfile:Object.keys(st)[0];const d=st[nm];if(!d)return null;
+  const sch=a=>(a||[]).map(e=>({s:e.timeAsSeconds!=null?+e.timeAsSeconds:(()=>{const x=String(e.time).split(':');return x[0]*3600+x[1]*60})(),v:+e.value})).filter(e=>isFinite(e.s)&&isFinite(e.v)).sort((a,b)=>a.s-b.s);
+  const o={basal:sch(d.basal),icr:sch(d.carbratio)};return o.basal.length&&o.icr.length?o:null}catch(e){return null}}
+function profVal(arr,t){const d=new Date(t),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();let v=arr[arr.length-1].v;for(const e of arr){if(e.s<=sec)v=e.v;else break}return v}
+function profDay(){if(!PROF)return null;let b=0;const t0=dayStart(Date.now());for(let i=0;i<288;i++)b+=profVal(PROF.basal,t0+i*3e5+15e4)/12;return b}
+function minG(E,a,b){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<a)lo=m+1;else hi=m}let mn=null;for(let i=lo;i<E.length&&E[i].mills<=b;i++){if(mn==null||E[i].sgv<mn)mn=E[i].sgv}return mn}
+function buildTL(tr,prof,t0,t1,E){
+  if(!prof)return null;
+  const hasE=E&&E.length,n=Math.max(1,Math.ceil((t1-t0)/3e5)),sch=new Float64Array(n),act=new Float64Array(n),bol=new Float64Array(n),cu=new Float64Array(n),xi=new Float64Array(n),xc=new Float64Array(n);
+  const temps=tr.filter(x=>x.eventType==='Temp Basal'&&(x.rate!=null||x.absolute!=null)).map(x=>({s:ts(x),d:(x.duration!=null?+x.duration:30)*6e4,r:+(x.rate!=null?x.rate:x.absolute)})).filter(x=>isFinite(x.s)&&isFinite(x.r)).sort((a,b)=>a.s-b.s);
+  let k=-1;
+  for(let i=0;i<n;i++){const t=t0+i*3e5+15e4;while(k+1<temps.length&&temps[k+1].s<=t)k++;
+    const sr=profVal(prof.basal,t);sch[i]=sr/12;act[i]=(k>=0&&t<temps[k].s+temps[k].d?temps[k].r:sr)/12}
+  const carbsT=tr.filter(x=>x.carbs>0).map(ts);
+  for(const x of tr){const t=ts(x);if(!isFinite(t))continue;const i=Math.floor((t-t0)/3e5);if(i<0||i>=n)continue;
+    if(x.eventType!=='Temp Basal'&&/Bolus/.test(x.eventType||'')&&x.insulin>0){
+      if(hasE&&!x.automatic&&x.insulin>=1&&!carbsT.some(c=>c>=t-45*6e4&&c<=t+30*6e4)){const lo=minG(E,t,t+4*36e5);if(lo!=null&&lo<3.9*K){xi[i]+=+x.insulin;continue}}
+      bol[i]+=+x.insulin}
+    if(x.carbs>0){const u=x.carbs/profVal(prof.icr,t);
+      if(hasE&&x.carbs<=24){const g=gAt(E,t);if(g!=null&&g<=4.4*K){xc[i]+=u;continue}}
+      cu[i]+=u}}
+  const pf=a=>{const p=new Float64Array(n+1);for(let i=0;i<n;i++)p[i+1]=p[i]+a[i];return p};
+  return{t0,n,P:{sch:pf(sch),act:pf(act),bol:pf(bol),cu:pf(cu),xi:pf(xi),xc:pf(xc)}}}
+function tlPct(tl,from,to,minH){
+  if(!tl)return{pct:null,n:0};
+  const i0=Math.max(0,Math.floor((from-tl.t0)/3e5)),i1=Math.min(tl.n,Math.ceil((to-tl.t0)/3e5));
+  if(i1<=i0||(i1-i0)/12<(minH||6))return{pct:null,n:0};
+  const P=tl.P,bs=P.sch[i1]-P.sch[i0],ba=P.act[i1]-P.act[i0],bo=P.bol[i1]-P.bol[i0],cu=P.cu[i1]-P.cu[i0],xi=P.xi[i1]-P.xi[i0],xc=P.xc[i1]-P.xc[i0],e=bs+cu,a=ba+bo;
+  if(e<1)return{pct:null,n:0};
+  return{pct:Math.round((a-e)/e*100),n:1,e,a,bs,ba,bo,cu,xi,xc}}
+const tlInfo=r=>r.pct==null||r.e==null?null:{e:r.e,a:r.a,bs:r.bs,ba:r.ba,bo:r.bo,cu:r.cu,xi:r.xi||0,xc:r.xc||0};
+function build(d){const l=d.E[d.E.length-1],ls=d.ds[d.ds.length-1];
+  return{mmol:l.sgv/K,age:(Date.now()-l.mills)/6e4,fc:ls?ls.loop.predicted.values:[],fcStart:ls?Date.parse(ls.loop.predicted.startDate):null,
+    iob:ls&&ls.loop.iob?ls.loop.iob.iob:0,cob:ls&&ls.loop.cob?ls.loop.cob.cob:0,raw:d}}
+
+/* ---------- dnevi in občutljivost ---------- */
+const NDAYS=30,DKEY='interpret-days',TODAY={pct:null,n:0};let DC={},DAYS=[],FWB=false,SCROLLED=false;
+try{DC=JSON.parse(localStorage.getItem(DKEY)||'{}')||{}}catch(e){}
+function buildDays(){const t0=dayStart(Date.now());DAYS=[];
+  for(let i=NDAYS-1;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);const ms=d.getTime(),c=DC[dkey(ms)];
+    const o={ms,today:i===0,pct:null,n:0};
+    if(i===0){o.pct=TODAY.pct;o.i=TODAY.info}else if(D&&D.demo){const v=D.demo.days[NDAYS-1-i];o.pct=v==null?null:v;o.n=40}else if(c&&c.v===4){o.pct=c.pct;o.n=c.n;o.i=c.i}
+    DAYS.push(o)}}
+async function fillDays(){
+  if(!S.token||(D&&D.demo)||FWB||!PROF)return;FWB=true;
+  try{for(let i=1;i<NDAYS;i++){const ms=dayMs(i),to=dayMs(i-1),k=dkey(ms);
+    if(DC[k]&&DC[k].v===4)continue;
+    const iso=x=>new Date(x).toISOString();
+    try{const tr=await q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=2000`);
+      const en=(await getEntries(ms,to+4*36e5)).filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills);
+      const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)};
+      try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
+      buildDays();renderBars()}catch(x){}}}
+  finally{FWB=false}}
+function renderBars(){
+  const H=Math.round(Math.max(380,Math.min(600,window.innerHeight*.55))),LB=64,ch=H-LB,Z=Math.round(ch/2),MAX=Z-30,SC=3;
+  const cols=DAYS.map((d,i)=>{const has=d.pct!=null;let b='';
+    if(has){const lv=lvl(d.pct),h=lv===0?8:Math.abs(lv)/3*MAX;
+      if(lv===0)b=`<div class="br" style="top:${Z-4}px;height:8px;background:#fff;border-radius:4px"></div><div class="bv" style="top:${Z-28}px">0</div>`;
+      else if(lv>0)b=`<div class="br up" style="top:${Z-h}px;height:${h}px"></div><div class="bv" style="top:${Z-h-22}px">${sgn(lv)}</div>`;
+      else b=`<div class="br dn" style="top:${Z}px;height:${h}px"></div><div class="bv" style="top:${Z+h+4}px">${sgn(lv)}</div>`}
+    else b=`<div class="nd" style="top:${Z-5}px"></div>`;
+    const dt=new Date(d.ms),L=['N','P','T','S','Č','P','S'][dt.getDay()];
+    return`<button class="bc${d.today?' td':''}" data-d="${i}" style="height:${H}px">${b}<div class="bl" style="top:${ch+10}px">${L}<small>${dt.getDate()}.</small></div></button>`}).join('');
+  const sc=$('bars');sc.innerHTML=`<div class="bin" style="height:${H}px"><div class="zl" style="top:${Z-1}px"></div>${cols}</div>`;
+  if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}}
+
+/* ---------- popravek napovedi za današnjo odpornost ---------- */
+function adjG(){const p=TODAY.pct;if(p==null||!D)return 1;const t=Date.now();
+  if(D.raw.tr.some(x=>x.carbs>0&&t-ts(x)<240*6e4)||(D.cob||0)>1)return 1;
+  return gOf(p)}
+function adjFc(){const f=D.fc||[],g=adjG();if(g===1||!f.length)return f;return f.map(v=>f[0]+g*(v-f[0]))}
+/* ---------- semaforji ---------- */
+function signals(){
+  const g=D.mmol,f=adjFc(),m=a=>f.length?Math.min(...f.slice(0,a)):g*K,M=a=>f.length?Math.max(...f.slice(0,a)):g*K;
+  const m120=m(25)/K,mAll=m(f.length||1)/K,pk60=M(13)/K;
+  const rec=D.raw.E.filter(e=>e.mills>=Date.now()-20*6e4),slope=rec.length>=3?(rec[rec.length-1].sgv-rec[0].sgv)/K:0;
+  const rising=pk60>g+.3||slope>.4,adj=adjG()!==1;
+  const ex=[],sl=[],me=[];let e='g',s='g',r='g';
+  const up=(cur,n)=>n==='r'||(n==='y'&&cur==='g')?n:cur;
+  const nt=adj?' (napoved popravljena za tvojo današnjo občutljivost)':'';
+  if(g<5||m120<4){e=up(e,'r');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}.`)}
+  else if(g<6.5||m120<5.5){e=up(e,'y');ex.push(`Glukoza ${f1(g)} mmol/l, najnižja napoved v 2 h ~${f1(m120)} mmol/l${nt}. Za začetek telovadbe je malo nizka.`)}
+  if(g>14){e=up(e,'y');ex.push('Glukoza je visoka. Preveri ketone.')}
+  if(!ex.length)ex.push(`Glukoza ${f1(g)} mmol/l in napoved ostajata v dobrem območju.`);
+  if(mAll<3.9){s=up(s,'r');sl.push(`Napoved gre do ~${f1(mAll)} mmol/l${nt}.`)}
+  else if(mAll<5){s=up(s,'y');sl.push(`Napoved gre do ~${f1(mAll)} mmol/l${nt}.`)}
+  if(g>13){s=up(s,'y');sl.push(`Glukoza je visoka (${f1(g)} mmol/l).`)}
+  if(!sl.length)sl.push(`Napoved ostaja nad 5 (najnižja ~${f1(mAll)} mmol/l).`);
+  if(g>10&&rising){r='r';me.push(`Glukoza ${f1(g)} mmol/l je visoka in še raste (napoved vrh ~${f1(pk60)} mmol/l v 1 h).`)}
+  else if(g>10){r='y';me.push(`Glukoza ${f1(g)} mmol/l je visoka, a ne raste več.`)}
+  else if(g<3.9){r='y';me.push(`Glukoza ${f1(g)} mmol/l je nizka. Najprej jo popravi.`)}
+  else if(pk60>10){r='y';me.push(`V ciljnem območju (${f1(g)} mmol/l), a napoved gre čez 10 (vrh ~${f1(pk60)} mmol/l).`)}
+  else me.push(`V ciljnem območju (${f1(g)} mmol/l) in brez napovedanega dviga. Lahko ješ.`);
+  return{ex:{c:e,t:'Telovadba',r:ex},sl:{c:s,t:'Spanje',r:sl},me:{c:r,t:'Obrok',r:me}}
+}
+
+/* ---------- anomalije ---------- */
+function anoms(){
+  if(!D)return[];
+  const now=Date.now(),t0=dayStart(now),tr=D.raw.tr;
+  const pts=D.raw.E.filter(e=>e.mills>=t0).map(e=>[e.mills,e.sgv/K]),eps=[];
+  const scan=(pred,type,minMs,gapMs)=>{let c=null;const close=()=>{if(c&&c.e-c.s>=minMs)eps.push(c);c=null};
+    for(const[t,v]of pts){if(pred(v)){if(!c)c={type,s:t,e:t,ext:v};else{c.e=t;c.ext=type==='hi'?Math.max(c.ext,v):Math.min(c.ext,v)}}else if(c&&t-c.e>gapMs)close()}
+    close()};
+  scan(v=>v>10,'hi',20*6e4,15*6e4);scan(v=>v<3.9,'lo',10*6e4,10*6e4);
+  eps.sort((a,b)=>a.s-b.s);
+  const carbs=tr.filter(x=>x.carbs>0).map(x=>({t:ts(x),g:x.carbs})),
+        bol=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic).map(x=>({t:ts(x),u:x.insulin})),sp=TODAY.pct;
+  for(const ep of eps){const L=[];
+    if(ep.type==='hi'){
+      const meal=carbs.filter(c=>c.t>=ep.s-4*36e5&&c.t<=ep.s+20*6e4).sort((a,b)=>b.t-a.t)[0];
+      const lowBefore=eps.find(o=>o.type==='lo'&&o.e<=ep.s&&ep.s-o.e<=90*6e4);
+      if(meal){const mb=bol.filter(b=>b.t>=meal.t-120*6e4&&b.t<=meal.t+45*6e4).sort((a,b)=>a.t-b.t);
+        if(!mb.length)L.push(`Obrok ob ${fmtT(meal.t)} (${Math.round(meal.g)} g) brez zabeleženega odmerka.`);
+        else{const off=Math.round((mb[0].t-meal.t)/6e4),tot=mb.reduce((s,b)=>s+b.u,0);
+          if(off>10)L.push(`Odmerek ${f1(tot)} E je prišel ${off} min po obroku: verjetno prepozen odmerek.`);
+          else if(ep.e-ep.s>=150*6e4)L.push(`Visoka več kot 2,5 h po obroku (${Math.round(meal.g)} g, ${f1(tot)} E): odmerek morda premajhen ali odpornost.`);
+          else if(off<=-5)L.push(`Hiter dvig kljub odmerku ${-off} min pred jedjo: hiter obrok ali premalo predbolusa.`);
+          else L.push(`Dvig po obroku (${Math.round(meal.g)} g, ${f1(tot)} E, ${off>=-2?'ob jedi':-off+' min pred jedjo'}).`)}}
+      else if(lowBefore)L.push('Odboj po hipoglikemiji (pod 3,9 mmol/l).');
+      else if(ep.e-ep.s>=120*6e4)L.push('Visoka več kot 2 h brez obroka: možna odpornost ali težava s kanilo.');
+      else L.push('Dvig brez zabeleženega obroka: morda nezabeležena hrana.');
+      if(sp!=null&&sp>=10)L.push(`Danes odpornost ${sgn(sp)} %.`)
+    }else{
+      const b=bol.filter(x=>x.t<=ep.s&&ep.s-x.t<=4*36e5).sort((a,b)=>b.t-a.t)[0];
+      if(b){const mm=Math.round((ep.s-b.t)/6e4),mc=carbs.find(c=>Math.abs(c.t-b.t)<=60*6e4);
+        L.push(`Hipoglikemija ${mm} min po odmerku ${f1(b.u)} E${mc?` (obrok ${Math.round(mc.g)} g)`:' brez zabeleženega obroka'}: odmerek morda prevelik ali prezgoden.`)}
+      else L.push('Nizka vrednost (pod 3,9 mmol/l) brez nedavnega odmerka: aktiven inzulin, bazal ali telovadba.');
+      if(sp!=null&&sp<=-10)L.push(`Danes občutljivost ${sgn(sp)} %.`)}
+    ep.lines=L}
+  return eps}
+
+/* ---------- grafi ---------- */
+function miniSVG(){
+  const now=Date.now(),a=now-3*36e5,b=now+60*6e4,W=320,H=104,L=4,R=4,T=6,B=6;
+  const act=D.raw.E.filter(e=>e.mills>=a).map(e=>[e.mills,e.sgv/K]);
+  const rec=D.raw.ds.slice().sort((x,y)=>Math.abs(Date.parse(x.created_at)-a)-Math.abs(Date.parse(y.created_at)-a))[0];
+  let old=null;if(rec&&Math.abs(Date.parse(rec.created_at)-a)<25*6e4){const st=Date.parse(rec.loop.predicted.startDate);old=rec.loop.predicted.values.map((v,i)=>[st+i*3e5,v/K]).filter(p=>p[0]<=now)}
+  const cur=D.fcStart?adjFc().map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=b):[];
+  const org=adjG()!==1&&D.fcStart?D.fc.map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=b):[];
+  const all=[...act,...(old||[]),...cur,...org].map(p=>p[1]);if(!all.length)return'';
+  const lo=Math.min(3.5,Math.min(...all)-.3),hi=Math.max(11,Math.max(...all)+.3);
+  const x=t=>L+(t-a)/(b-a)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const P=arr=>arr.length?'M'+arr.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L'):'';
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Zadnje 3 ure: dejansko in napovedano">
+  <rect x="${L}" y="${y(10)}" width="${W-L-R}" height="${Math.max(0,y(3.9)-y(10))}" rx="6" fill="rgba(120,200,140,.22)"/>
+  <line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H-B}" stroke="rgba(42,37,48,.25)" stroke-dasharray="3 3"/>
+  ${old?`<path d="${P(old)}" fill="none" stroke="#b25fe6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`:''}
+  <path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="${P(org)}" fill="none" stroke="rgba(42,37,48,.3)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+  <path d="${P(cur)}" fill="none" stroke="#b25fe6" stroke-width="2.6" stroke-dasharray="2 5" stroke-linecap="round" opacity=".85"/></svg>`}
+function dayGraph(){
+  const now=Date.now(),t0=dayStart(now),t1=now+60*6e4,W=340,H=260,L=28,R=10,T=12,B=26;
+  const act=D.raw.E.filter(e=>e.mills>=t0).map(e=>[e.mills,e.sgv/K]);
+  const cur=D.fcStart?adjFc().map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=t1):[];
+  const org=adjG()!==1&&D.fcStart?D.fc.map((v,i)=>[D.fcStart+i*3e5,v/K]).filter(p=>p[0]>=now-2e5&&p[0]<=t1):[];
+  const hi=Math.min(20,Math.max(12,Math.ceil(Math.max(...act.map(p=>p[1]),0)+1)));
+  const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>T+(1-(Math.max(2,Math.min(hi,v))-2)/(hi-2))*(H-T-B);
+  const P=arr=>arr.length?'M'+arr.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L'):'';
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Današnji graf glukoze">`;
+  s+=`<rect x="${L}" y="${y(10)}" width="${W-L-R}" height="${y(3.9)-y(10)}" fill="rgba(120,200,140,.22)"/>`;
+  anoms().forEach(a=>{s+=`<rect x="${x(a.s)}" y="${T}" width="${Math.max(3,x(a.e)-x(a.s))}" height="${H-T-B}" fill="${a.type==='hi'?'rgba(255,170,90,.22)':'rgba(255,90,110,.2)'}"/>`});
+  [4,10,15].filter(v=>v<=hi).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
+  for(let h=0;h<=24;h+=3){const t=t0+h*36e5;if(t<=t1)s+=`<text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}
+  s+=`<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H-B}" stroke="rgba(42,37,48,.25)" stroke-dasharray="3 3"/>`;
+  D.raw.tr.filter(t=>ts(t)>=t0).forEach(t=>{const tm=ts(t);
+    if(/Bolus/.test(t.eventType||'')&&t.insulin>0&&!t.automatic)s+=`<line x1="${x(tm)}" x2="${x(tm)}" y1="${y(2)-34}" y2="${y(2)}" stroke="#ff9a52" stroke-width="2.4" stroke-linecap="round"/><text x="${x(tm)}" y="${y(2)-38}" font-size="10" font-weight="700" text-anchor="middle" fill="#d9701f">${f1(t.insulin)}</text>`;
+    else if(t.carbs>0)s+=`<circle cx="${x(tm)}" cy="${T+9}" r="10" fill="rgba(155,134,242,.35)"/><text x="${x(tm)}" y="${T+13}" font-size="10" font-weight="700" text-anchor="middle" fill="#5d49c4">${Math.round(t.carbs)}</text>`});
+  s+=`<path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s+=`<path d="${P(org)}" fill="none" stroke="rgba(42,37,48,.3)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`;
+  s+=`<path d="${P(cur)}" fill="none" stroke="#b25fe6" stroke-width="2.6" stroke-dasharray="2 5" stroke-linecap="round"/>`;
+  return s+'</svg>'}
+function renderDay(){
+  if(!D){$('dg').innerHTML=`<div class="empty">Ni podatkov. Odpri nastavitve na začetnem zaslonu.</div>`;$('an').innerHTML='';return}
+  $('dg').innerHTML=dayGraph();
+  const A=anoms();
+  $('an').innerHTML=`<h4>Anomalije</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.type==='hi'?'y':'r'}"></div><div><b>${fmtT(a.s)}–${fmtT(a.e)} · ${a.type==='hi'?'visok, vrh':'nizek, najnižja'} ${f1(a.ext)}</b>${a.lines.map(l=>`<p>${l}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Danes brez visokih (nad 10) in nizkih (pod 3,9) vrednosti.</div>`)}
+
+/* ---------- stolpec: dejansko proti pričakovanemu ---------- */
+function tddBar(i){
+  if(!i)return'';const sc=Math.max(i.e,i.a,1),W=280,x0=10,w=v=>Math.max(0,v/sc*W);
+  const wb=w(i.ba),wo=w(i.bo),eb=w(i.bs),ec=w(i.cu);
+  return`<svg viewBox="0 0 300 78" style="display:block;width:100%;height:auto;margin:2px 0 6px" role="img" aria-label="Dejanski inzulin proti pričakovanemu">
+  <rect x="${x0}" y="16" width="${wb.toFixed(1)}" height="26" rx="6" fill="#ffd75e" stroke="#2a2530" stroke-width="2.5"/>
+  <rect x="${(x0+wb).toFixed(1)}" y="16" width="${wo.toFixed(1)}" height="26" rx="6" fill="#8fd16f" stroke="#2a2530" stroke-width="2.5"/>
+  <rect x="${x0}" y="10" width="${eb.toFixed(1)}" height="38" rx="8" fill="none" stroke="#2a2530" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <rect x="${(x0+eb).toFixed(1)}" y="10" width="${ec.toFixed(1)}" height="38" rx="8" fill="none" stroke="#2a2530" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <text x="${x0}" y="66" font-size="11.5" font-weight="700" fill="#2a2530">dejansko ${f1(i.a)} E</text>
+  <text x="${x0+W}" y="66" font-size="11.5" font-weight="700" text-anchor="end" fill="#2a2530">črtkano ${f1(i.e)} E</text>
+  ${wb>16?`<text x="${(x0+wb/2).toFixed(1)}" y="35" font-size="15" font-weight="900" text-anchor="middle" fill="#2a2530">D</text>`:''}
+  ${wo>16?`<text x="${(x0+wb+wo/2).toFixed(1)}" y="35" font-size="15" font-weight="900" text-anchor="middle" fill="#2a2530">H</text>`:''}</svg>`}
+/* ---------- report ---------- */
+function reportHtml(){
+  if(!D)return'Ni podatkov. Odpri nastavitve (⚙︎) in dodaj žeton.';
+  const p=TODAY.pct,L=[];
+  if(p!=null){const wk=DAYS.filter(d=>!d.today&&d.pct!=null).map(d=>d.pct),avg=wk.length>=3?Math.round(wk.reduce((a,b)=>a+b,0)/wk.length):null;
+    L.push(`Danes si ${Math.abs(p)<5?'približno kot običajno':sgn(p)+' % bolj '+(p>0?'odporna':'občutljiva')}${avg!=null?` (povprečje preteklih dni: ${sgn(avg)} %)`:''}.`)}
+  else L.push('Za oceno občutljivosti je še premalo podatkov.');
+  if(TODAY.info&&(TODAY.info.xi>0||TODAY.info.xc>0))L.push(`Izločeno iz računa: ${f1(TODAY.info.xi)} E bolusa brez obroka pred hipoglikemijo in ${f1(TODAY.info.xc)} E hitrih ogljikovih hidratov za hipo.`);
+  if(D.fc&&D.fc.length&&adjG()!==1){const n=Math.min(...D.fc.slice(0,37)),a=Math.min(...adjFc().slice(0,37));if(Math.abs(n-a)/K>=.5)L.push(`Loop napoveduje najnižjo ${f1(n/K)} v 3 h, s tvojo današnjo ${p>0?'odpornostjo':'občutljivostjo'} približno ${f1(a/K)}.`)}
+  const A=anoms(),hi=A.filter(a=>a.type==='hi').length,lo=A.filter(a=>a.type==='lo').length;
+  L.push(`Visokih: ${hi}, nizkih: ${lo}.`);
+  A.slice(0,2).forEach(a=>L.push(`${fmtT(a.s)}: ${a.lines[0]}`));
+  return tddBar(TODAY.info)+L.map(esc).join('<br>')}
+function bolHtml(){
+  if(!FD.folders.length)return'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.';
+  const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a)),n=FD.folders.reduce((s,f)=>s+f.logs.length,0);
+  return esc(fs.slice(0,3).map(f=>f.name).join(' · '))+`<br><span style="opacity:.6">${FD.folders.length} ${FD.folders.length===1?'mapa':'map'}, ${n} vnosov</span>`}
+
+/* ---------- domov ---------- */
+function drawHome(){
+  drawWeek();
+  $('demob').style.display=D&&D.demo?'block':'none';
+  if(D){const r=D.demo?D.demo.today:(D.tl?tlPct(D.tl,Date.now()-24*36e5,Date.now(),6):{pct:null,n:0});TODAY.pct=r.pct;TODAY.n=r.n;TODAY.info=tlInfo(r);
+    SIG=signals();for(const k of['ex','sl','me'])$('o-'+k).className='o '+SIG[k].c;
+    $('mini').innerHTML=miniSVG()}
+  buildDays();const p=TODAY.pct;
+  $('pbig').textContent=p==null?'—':sgn(p)+' %';
+  $('plab').textContent=p==null?(D?'premalo podatkov':'ni podatkov'):Math.abs(p)<5?'kot pričakovano':(p>0?'odpornost':'občutljivost')+' · 24 h';
+  renderBars();$('reptxt').innerHTML=reportHtml();$('boltxt').innerHTML=bolHtml()}
+function refresh(){drawHome();if(SCR==='day')renderDay();if(SCR==='food')renderFolder()}
+async function load(){
+  if(!S.token){$('reptxt').textContent='Odpri nastavitve (⚙︎) in dodaj žeton ali poskusi Demo.';return}
+  try{const iso=new Date(Date.now()-26*36e5).toISOString();
+    const[en,ds,tr,site,pr]=await Promise.all([q('/api/v1/entries.json?count=600'),q('/api/v1/devicestatus.json?count=320'),q('/api/v1/treatments.json?find[created_at][$gte]='+iso+'&count=1500'),q('/api/v1/treatments.json?find[eventType]=Site%20Change&count=1').catch(()=>[]),PROF?Promise.resolve(null):q('/api/v1/profile.json').catch(()=>null)]);
+    if(pr&&!PROF)PROF=parseProf(pr);
+    D=build(prep(en,ds,tr,site));const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E);refresh();loadWeek();pendingCurves();fillDays()
+  }catch(e){$('reptxt').textContent='Povezava z Nightscoutom ni uspela ('+e.message+'). Preveri naslov in žeton.'}
+}
+function demo(){
+  const now=Date.now(),E=[],ds=[],tr=[],g=t=>7+2.6*Math.sin(t/1.2e7)+1.4*Math.sin(t/4.1e6)+(Math.sin(t/5e7)>.6?2.5:0);
+  for(let i=0;i<26*12;i++){const m=now-i*3e5;E.push({type:'sgv',sgv:Math.round(g(m)*K),mills:m,direction:'Flat'})}
+  for(let i=0;i<26*12;i++){const m=now-i*3e5,v=[];for(let k=0;k<81;k++)v.push(Math.round((g(m)+(g(m+k*3e5)-g(m))*.55)*K));
+    ds.push({created_at:new Date(m).toISOString(),loop:{predicted:{startDate:new Date(m).toISOString(),values:v},iob:{iob:2.1},cob:{cob:12}}})}
+  const meal=(h,c,b,off)=>{const t=dayStart(now)+h*36e5;if(t<now-1e5){tr.push({eventType:'Carb Correction',carbs:c,timestamp:new Date(t).toISOString()});tr.push({eventType:'Correction Bolus',insulin:b,automatic:false,timestamp:new Date(t+off*6e4).toISOString()})}};
+  meal(8.5,45,5,-10);meal(12.5,60,6.5,-15);meal(15.5,30,3,8);meal(19,70,7,-5);
+  D=build(prep(E,ds,tr,[]));WK={t:Date.now(),lo:3,hi:9};D.demo={today:{pct:12,n:60},days:Array.from({length:NDAYS-1},(_,k)=>Math.round(16*Math.sin(k*.9)+8*Math.cos(k*1.7)))};refresh()}
+
+
+/* ---------- uvoz zgodovine in preverjanje natančnosti ---------- */
+const BKEY='interpret-bt';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function backtest(H,onP){
+  const carbs=H.tr.filter(t=>t.carbs>0).map(ts),hz=[12,24,36],R=hz.map(()=>({n:0,er:0,ea:0,br:0,ba:0,w:0}));
+  const byc={odp:{n:0,er:0,ea:0},obi:{n:0,er:0,ea:0},obc:{n:0,er:0,ea:0}};
+  const first=H.ds.length?Date.parse(H.ds[0].loop.predicted.startDate):0;let last=0,cnt=0;
+  for(const s of H.ds){const st=Date.parse(s.loop.predicted.startDate);
+    if(st<first+26*36e5||st-last<60*6e4)continue;
+    if(carbs.some(c=>c>=st-240*6e4&&c<=st+180*6e4))continue;
+    last=st;const r=H.tl?tlPct(H.tl,st-24*36e5,st,12):sensRange(H,st-24*36e5,st-65*6e4);if(r.pct==null)continue;
+    const g=gOf(r.pct),v=s.loop.predicted.values,c=r.pct>=15?'odp':r.pct<=-15?'obc':'obi';
+    hz.forEach((h,k)=>{const a=gAt(H.E,st+h*3e5);if(a==null||v[h]==null)return;const p=v[h],ch=p-v[0];if(Math.abs(ch)<K)return;
+      const ad=v[0]+g*ch,er=(p-a)/K,ea=(ad-a)/K,o=R[k];o.n++;o.er+=Math.abs(er);o.ea+=Math.abs(ea);o.br+=er;o.ba+=ea;if(Math.abs(ea)<Math.abs(er))o.w++;
+      if(k===1){byc[c].n++;byc[c].er+=Math.abs(er);byc[c].ea+=Math.abs(ea)}})}
+  return{t:Date.now(),R:R.map(o=>({n:o.n,mr:o.n?o.er/o.n:0,ma:o.n?o.ea/o.n:0,br:o.n?o.br/o.n:0,ba:o.n?o.ba/o.n:0,w:o.n?o.w/o.n:0})),byc:Object.fromEntries(Object.entries(byc).map(([k,o])=>[k,{n:o.n,mr:o.n?o.er/o.n:0,ma:o.n?o.ea/o.n:0}]))}}
+function btHtml(b){
+  const H=['1 h','2 h','3 h'],f=x=>x.toFixed(2).replace('.',',');
+  const rows=b.R.map((o,i)=>o.n<5?`<p><b>${H[i]}</b>: premalo primerov (${o.n}).</p>`:`<p><b>${H[i]}</b> (${o.n} primerov): povprečna napaka Loop ${f(o.mr)}, s popravkom ${f(o.ma)} mmol/l (${o.mr>0?Math.round((1-o.ma/o.mr)*100):0} % ${o.ma<=o.mr?'manj':'več'}). Popravek je bližje v ${Math.round(o.w*100)} % primerov. Pristranskost: ${sgn(+o.br.toFixed(1)).replace('.',',')} → ${sgn(+o.ba.toFixed(1)).replace('.',',')}.</p>`).join('');
+  const nm={odp:'odporni dnevi',obi:'običajni',obc:'občutljivi'};
+  const cr=Object.entries(b.byc).filter(([k,o])=>o.n>=5).map(([k,o])=>`<p>${nm[k]} (2 h, ${o.n}): ${f(o.mr)} → ${f(o.ma)}</p>`).join('');
+  return`<h3>Natančnost ocene</h3><p style="opacity:.7">Za vsako Loopovo napoved z ≥1 mmol/l spremembe brez hrane v oknu. Odpornost je bila izračunana samo iz podatkov PRED napovedjo. Napaka je v mmol/l.</p>${rows}${cr?'<label>Po vrsti dneva</label>'+cr:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`}
+async function importHist(days){
+  const out=$('imps'),iso=x=>new Date(x).toISOString();
+  if(!S.token){out.textContent='Najprej shrani žeton.';return}
+  const H={E:[],ds:[],tr:[],site:[]},sE=new Set(),sT=new Set();let fail=0;
+  for(let i=days;i>=0;i--){const ms=dayMs(i),to=i===0?Date.now():dayMs(i-1);
+    out.textContent=`Nalagam ${days-i+1} / ${days+1} …`;
+    try{const[en,ds,tr]=await Promise.all([
+      getEntries(ms,to+90*6e4),
+      q(`/api/v1/devicestatus.json?find[created_at][$gte]=${iso(ms)}&find[created_at][$lte]=${iso(to)}&count=700`),
+      q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=1200`)]);
+      en.forEach(e=>{if((e.type==='sgv'||e.type===undefined)&&e.sgv&&e.mills&&!sE.has(e.mills)){sE.add(e.mills);H.E.push(e)}});
+      ds.forEach(d=>{if(d.loop&&d.loop.predicted&&d.loop.predicted.values){const v=[];for(const h of[0,6,12,24,36])v[h]=d.loop.predicted.values[h];H.ds.push({created_at:d.created_at,loop:{predicted:{startDate:d.loop.predicted.startDate,values:v}}})}});
+      tr.forEach(t=>{const k=t._id||(t.created_at+t.eventType);if(!sT.has(k)){sT.add(k);H.tr.push({eventType:t.eventType,carbs:t.carbs,insulin:t.insulin,automatic:t.automatic,timestamp:t.timestamp,created_at:t.created_at})}})
+    }catch(e){fail++;if(fail>=3&&H.E.length===0){out.textContent='Povezava ni uspela ('+e.message+'). Preveri žeton.';return}}
+    await sleep(20)}
+  if(!PROF){try{PROF=parseProf(await q('/api/v1/profile.json'))}catch(e){}}
+  H.E.sort((a,b)=>a.mills-b.mills);H.ds.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+  out.textContent='Računam …';await sleep(30);
+  H.tl=buildTL(H.tr,PROF,dayMs(days),Date.now(),H.E);
+  for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)}}
+  try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(e){}
+  buildDays();renderBars();
+  const bt=backtest(H);try{localStorage.setItem(BKEY,JSON.stringify(bt))}catch(e){}
+  const withP=Object.keys(DC).filter(k=>DC[k].pct!=null).length,oldest=H.ds.length?new Date(Date.parse(H.ds[0].created_at)).toLocaleDateString('sl-SI'):'—';
+  out.textContent='Končano.';
+  openSheet(`<p style="opacity:.7;font-size:13px">Uvoženo: ${H.E.length} meritev glukoze, ${H.ds.length} Loopovih napovedi (najstarejša ${oldest}), ${H.tr.length} zdravljenj. Dni z oceno: ${withP}. ${PROF?`Profil: bazal ${f1(profDay())} E/dan, ICR 1:${Math.round(profVal(PROF.icr,Date.now()))}.`:'Profila ni bilo mogoče prebrati.'}${PROF?'':' Brez profila (bazal in ICR) ni mogoče izračunati dni.'}</p>`+btHtml(bt))}
+
+/* ---------- hipo in hiper na teden ---------- */
+let WK=null;
+function weekEps(E){const pts=E.filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills).map(e=>e.sgv/K);
+  const cnt=(pred,min)=>{let n=0,run=0;for(const v of pts){if(pred(v)){run++;if(run===min)n++}else run=0}return n};
+  return{lo:cnt(v=>v<3.9,3),hi:cnt(v=>v>10,5)}}
+function drawWeek(){const a=$('wlo'),b=$('whi');if(!a)return;
+  a.textContent=WK?WK.lo:'–';b.textContent=WK?WK.hi:'–'}
+async function loadWeek(){
+  if(!S.token||(D&&D.demo)||(WK&&Date.now()-WK.t<10*6e4))return;
+  try{const now=Date.now(),r=await getEntries(now-7*864e5,now,2300),w=weekEps(r.filter(e=>e.mills>=now-7*864e5));WK={t:now,lo:w.lo,hi:w.hi};drawWeek()}catch(e){}}
+/* ---------- navigacija ---------- */
+function show(n){SCR=n;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+n));
+  $('fab').style.display=n==='food'?'block':'none';
+  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();
+  const el=$('s-'+n);if(el)el.scrollTop=0}
+const go=n=>{NAV.push(n);show(n)};
+const back=()=>{if(NAV.length>1)NAV.pop();show(NAV[NAV.length-1])};
+
+/* =============== Hrana =============== */
+const FKEY='interpret-foods';
+let FD={folders:[]};
+try{const x=JSON.parse(localStorage.getItem(FKEY)||'null');if(x&&Array.isArray(x.folders))FD=x}catch(e){}
+const saveF=()=>{try{localStorage.setItem(FKEY,JSON.stringify(FD))}catch(e){toast('Shranjevanje v telefon ni uspelo')}};
+const norm=s=>(s||'').toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const GR=['Hiter dvig','Počasen dvig','Dvojni dvig','Majhen dvig','Čaka na krivuljo'];
+const CTX=['Telovadba','Slabo spanje','Luteralna faza','Bolezen ali stres','Možna odpornost'];
+const FV={id:null,filter:'all',q:'',g:'Vse'};
+const lastT=f=>f.logs.reduce((m,l)=>Math.max(m,l.t),0);
+const pts=l=>(l.curve||[]).slice().sort((a,b)=>a[0]-b[0]);
+function metrics(l){const p=pts(l).filter(q=>q[0]>=0);if(p.length<6)return null;
+  const start=l.start!=null?l.start:p[0][1];let pk=p[0];for(const q of p)if(q[1]>pk[1])pk=q;
+  return{start,peak:pk[1],tp:pk[0],rise:pk[1]-start,low:p.some(q=>q[0]>=120&&q[1]<3.9),span:p[p.length-1][0]}}
+function cls(l){const m=metrics(l);if(!m||m.span<120)return null;
+  if(m.rise<1.5)return'Majhen dvig';
+  const p=pts(l),after=p.filter(q=>q[0]>=m.tp+60);
+  if(after.length>3){let lp=after[0];for(const q of after)if(q[1]>lp[1])lp=q;
+    const between=p.filter(q=>q[0]>m.tp&&q[0]<lp[0]);
+    if(between.length){const mn=Math.min(...between.map(q=>q[1]));
+      if(lp[1]-mn>=1&&lp[1]>m.start+1&&mn<m.peak-1)return'Dvojni dvig'}}
+  return m.tp<=80?'Hiter dvig':'Počasen dvig'}
+function fGroup(f){if(f.group&&f.group!=='auto')return f.group;
+  const c={};f.logs.filter(l=>!l.excl).forEach(l=>{const k=cls(l);if(k)c[k]=(c[k]||0)+1});
+  const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k||'Čaka na krivuljo'}
+function catOf(l){const s=l.sens;return s==null?'?':s>=10?'odp':s<=-10?'obc':'obi'}
+function resample(l){const p=pts(l).filter(q=>q[0]>=0);if(p.length<6)return null;const out=[];
+  for(let t=0;t<=240;t+=5){if(t>p[p.length-1][0])break;const i=p.findIndex(q=>q[0]>=t);if(i<0)break;
+    if(i===0){out.push([t,p[0][1]]);continue}
+    const a=p[i-1],b=p[i];out.push([t,a[1]+(b[1]-a[1])*(t-a[0])/((b[0]-a[0])||1)])}
+  return out.length>=6?out:null}
+async function fillCurves(list){
+  if(!S.token||(D&&D.demo))return false;let ch=false;
+  for(const l of list){if(l.done)continue;const now=Date.now(),end=Math.min(now,l.t+240*6e4);if(end-l.t<30*6e4)continue;
+    try{const r=await q(`/api/v1/entries.json?find[date][$gte]=${l.t-20*6e4}&find[date][$lte]=${end+300000}&count=150`);
+      const E=[];r.filter(e=>e.sgv&&e.date).sort((x,y)=>x.date-y.date).forEach(e=>{const m=(e.date-l.t)/6e4;if(!E.length||m-E[E.length-1][0]>=4)E.push([Math.round(m),+(e.sgv/K).toFixed(2)])});
+      if(E.length){l.curve=E;ch=true;const n0=E.filter(p=>Math.abs(p[0])<=8)[0];if(l.start==null&&n0)l.start=n0[1]}
+      l.done=now>=l.t+250*6e4}catch(e){}}
+  if(ch)saveF();return ch}
+async function pendingCurves(){const all=[];FD.folders.forEach(f=>f.logs.forEach(l=>{if(!l.done)all.push(l)}));
+  if(all.length&&await fillCurves(all)&&(SCR==='food'||SCR==='foods'))show(SCR)}
+
+function chartSVG(arrs){
+  const W=320,H=190,L=26,R=8,T=8,B=22,x=t=>L+t/240*(W-L-R),y=v=>T+(1-(Math.max(2,Math.min(18,v))-2)/16)*(H-T-B);
+  const path=a=>'M'+a.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L');
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Krivulja glukoze po obroku">`;
+  s+=`<rect x="${L}" y="${y(10)}" width="${W-L-R}" height="${y(3.9)-y(10)}" fill="rgba(120,200,140,.22)"/>`;
+  [4,10,15].forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
+  [0,1,2,3,4].forEach(h=>{s+=`<text x="${x(h*60)}" y="${H-6}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h} h</text>`});
+  s+=`<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H-B}" stroke="rgba(42,37,48,.25)" stroke-dasharray="3 3"/>`;
+  if(arrs.length>=3){const m=[],lo=[],hi=[];
+    for(let t=0;t<=240;t+=5){const v=arrs.map(a=>a.find(p=>p[0]===t)).filter(Boolean).map(p=>p[1]);
+      if(v.length>=3){m.push([t,v.reduce((a,b)=>a+b,0)/v.length]);lo.push([t,Math.min(...v)]);hi.push([t,Math.max(...v)])}}
+    if(m.length>2){s+=`<path d="${path(hi)}L${lo.slice().reverse().map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L')}Z" fill="#ffa86b" opacity=".35"/>`;
+      arrs.forEach(a=>{s+=`<path d="${path(a)}" fill="none" stroke="#b25fe6" stroke-width="1.3" opacity=".55"/>`});
+      s+=`<path d="${path(m)}" fill="none" stroke="#2a2530" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;return s+'</svg>'}}
+  arrs.forEach(a=>{s+=`<path d="${path(a)}" fill="none" stroke="#b25fe6" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`});
+  return s+'</svg>'}
+function mini(l){const p=resample(l);if(!p)return`<div class="mini" style="display:flex;align-items:center;justify-content:center;font-size:11px;opacity:.5">čaka …</div>`;
+  const W=96,H=40,x=t=>t/240*W,y=v=>3+(1-(Math.max(2,Math.min(18,v))-2)/16)*(H-6);
+  return`<svg class="mini" viewBox="0 0 ${W} ${H}"><rect x="0" y="${y(10)}" width="${W}" height="${y(3.9)-y(10)}" fill="rgba(120,200,140,.22)"/><path d="M${p.map(q=>x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join('L')}" fill="none" stroke="#7a52d6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+
+const tPart=l=>l.off==null||!l.bolus?'':Math.abs(l.off)<2?'ob jedi':l.off<0?`${-l.off} min pred jedjo`:`${l.off} min po jedi`;
+const timing=l=>tPart(l)?' · '+tPart(l):'';
+const icr=l=>l.bolus>0&&l.carbs>0?`1:${Math.round(l.carbs/l.bolus)}`:'';
+const elig=l=>{const m=metrics(l);return m&&l.bolus>0&&!l.excl?m:null};
+function bestOf(ls){const c=ls.map(l=>[l,elig(l)]).filter(x=>x[1]);if(!c.length)return null;
+  const nl=c.filter(x=>!x[1].low),pool=nl.length?nl:c;pool.sort((a,b)=>a[1].rise-b[1].rise||a[1].peak-b[1].peak);return pool[0]}
+function strategyHtml(sl,all){
+  let h='<h4>Bolus strategija</h4>';
+  const b=bestOf(sl),n=sl.filter(l=>metrics(l)).length;
+  if(!b)return h+`<p>${all.length?'Za strategijo je potreben vsaj en vnos z odmerkom in končano krivuljo.':'Še ni vnosov.'}</p>`;
+  const[l,m]=b;
+  h+=`<p class="big">Najbolje se je odneslo: ${f1(l.bolus)} E za ${Math.round(l.carbs)} g${icr(l)?` (ICR ${icr(l)})`:''}${tPart(l)?', '+tPart(l):''}. Vrh ${f1(m.peak)}${m.low?', kasneje pod 3,9 mmol/l':''}.</p>`;
+  const sp=TODAY.pct;
+  if(sp!=null&&l.sens!=null){const d=sp-l.sens;
+    h+=`<p>${d<=-8?`Danes si ${Math.abs(d)} točk bolj občutljiva kot takrat: razmisli o manj inzulina.`:d>=8?`Danes si ${d} točk bolj odporna kot takrat: razmisli o več inzulina.`:'Danes je občutljivost podobna kot takrat.'}</p>`}
+  else if(l.sens==null)h+='<p>Občutljivost tistega dne ni znana.</p>';
+  const rows=[['odp','Na odpornih dneh'],['obi','Na običajnih'],['obc','Na občutljivih']].map(([k,t])=>{
+    const ls=all.filter(x=>catOf(x)===k),bb=bestOf(ls);if(!bb)return'';const[x,mm]=bb;
+    return`<div class="cr"><b>${t}</b> (${ls.length}): ${f1(x.bolus)} E${icr(x)?`, ICR ${icr(x)}`:''}, vrh ${f1(mm.peak)}</div>`}).join('');
+  if(rows)h+=`<p style="margin-top:10px">${rows}</p>`;
+  if(n<3)h+=`<p style="opacity:.65">Še premalo vnosov za povprečje (${n} od 3).</p>`;
+  return h}
+function warnings(ls){const w=[],c=ls.map(l=>l.carbs).filter(x=>x>0);
+  if(c.length>=3&&Math.max(...c)/Math.min(...c)>1.3)w.push('Količine ogljikovih hidratov se med vnosi precej razlikujejo, zato je povprečje manj zanesljivo.');
+  const st=ls.map(l=>l.start).filter(x=>x!=null);if(st.length>=3&&Math.max(...st)-Math.min(...st)>3)w.push('Začetna glukoza se med vnosi precej razlikuje.');
+  return w.map(t=>`<div class="fwarn">${t}</div>`).join('')}
+
+function renderList(){
+  const qn=norm(FV.q);let fs=FD.folders.slice();
+  const present=[...new Set(fs.map(fGroup))],opts=GR.filter(g=>present.includes(g));
+  if(FV.g!=='Vse'&&!opts.includes(FV.g))FV.g='Vse';
+  $('gf').innerHTML=fs.length?['Vse',...opts].map(g=>`<button class="fc${FV.g===g?' on':''}" data-act="fg" data-g="${g}">${g}</button>`).join(''):'';
+  if(qn)fs=fs.filter(f=>norm(f.name).includes(qn)||(f.aliases||[]).some(a=>norm(a).includes(qn)));
+  if(FV.g!=='Vse')fs=fs.filter(f=>fGroup(f)===FV.g);
+  fs.sort((a,b)=>lastT(b)-lastT(a)||a.name.localeCompare(b.name,'sl'));
+  let h=fs.map(f=>`<button class="fp" data-act="open" data-id="${f.id}"><span>${esc(f.name)}</span><small>${f.logs.length} ${f.logs.length===1?'vnos':'vnosov'} · ${fGroup(f)}</small></button>`).join('');
+  if(qn&&!FD.folders.some(f=>norm(f.name)===qn))h+=`<button class="mk" data-act="create" data-name="${esc(FV.q.trim())}">Ustvari novo mapo »${esc(FV.q.trim())}«</button>`;
+  if(!FD.folders.length&&!qn)h=`<div class="empty">Še nimaš nobene mape.<br>Tapni <b>+</b> in dodaj prvo živilo, na primer rženi kruh. Vsak naslednji obrok tega živila dodaš v isto mapo, zato ne nastanejo dvojniki.</div>`;
+  $('fres').innerHTML=h}
+const curF=()=>FD.folders.find(f=>f.id===FV.id);
+function renderFolder(){
+  const f=curF();if(!f){NAV=['home','foods'];show('foods');return}
+  $('ft').textContent=f.name;
+  const logs=f.logs.slice().sort((a,b)=>b.t-a.t),cnt=k=>logs.filter(l=>k==='all'||catOf(l)===k).length;
+  const flt=logs.filter(l=>FV.filter==='all'||catOf(l)===FV.filter),use=flt.filter(l=>!l.excl&&resample(l)),arrs=use.map(resample),sl=flt.filter(l=>!l.excl);
+  let h=`<div class="w gbox"><div class="fchips" style="padding-top:0">${[['all','Vse'],['odp','Odporni dnevi'],['obi','Običajni'],['obc','Občutljivi']].map(([k,t])=>`<button class="fc${FV.filter===k?' on':''}" data-act="filt" data-k="${k}">${t} (${cnt(k)})</button>`).join('')}</div>`;
+  if(!logs.length)h+=`<div class="empty">Ta mapa še nima vnosov. Tapni <b>+ Nov vnos</b>, ko ješ to živilo.</div>`;
+  else if(!arrs.length)h+=`<div class="empty">Krivulja se pokaže približno 30 min po obroku in se dopolnjuje 4 ure.</div>`;
+  else h+=chartSVG(arrs)+`<div class="fwarn" style="text-align:center">${arrs.length>=3?`Povprečje in razpon iz ${arrs.length} vnosov`:'Premalo vnosov za povprečje: vidiš posamezne krivulje'}</div>`;
+  h+=`</div><div class="w wide">${strategyHtml(sl,logs)}</div>${warnings(sl)}`;
+  if(logs.length){h+=`<div class="fs">Vnosi</div>`;
+    h+=flt.length?flt.map(l=>{const m=metrics(l),c=catOf(l);
+      const tags=(c!=='?'?`<span class="tg">${sgn(l.sens)} % dan</span>`:'')+(l.ctx||[]).map(x=>`<span class="tg">${esc(x)}</span>`).join('')+(l.excl?'<span class="tg">izločen</span>':'');
+      return`<button class="li${l.excl?' ex':''}" data-act="entry" data-id="${l.id}">${mini(l)}<div class="lt"><b>${fmtD(l.t)} · ${fmtT(l.t)}</b>${l.qty?` · ${esc(l.qty)}`:''}<div class="ls">${l.carbs?Math.round(l.carbs)+' g':'—'}${l.bolus?` · ${f1(l.bolus)} E`:''}${timing(l)}${m?` · vrh ${f1(m.peak)}`:l.done?'':' · krivulja nastaja'}</div>${tags}</div></button>`}).join(''):`<div class="fwarn">Ni vnosov v tej skupini.</div>`}
+  $('ff').innerHTML=h}
+
+/* ---------- listi (sheet) ---------- */
+function openSheet(html){$('sheet').innerHTML=html;$('sheet').classList.add('open');$('shade').classList.add('on')}
+function closeSheet(){$('sheet').classList.remove('open');$('shade').classList.remove('on');delete $('sheet').dataset.entry}
+const cxHtml=sel=>`<div class="cxs">${CTX.map(c=>`<button class="cx${(sel||[]).includes(c)?' on':''}" data-sa="cx" data-c="${esc(c)}">${c}</button>`).join('')}</div>`;
+function createSheet(name){
+  openSheet(`<h3>Nova mapa</h3><label for="cn">Ime živila</label><input id="cn" value="${esc(name||'')}" placeholder="npr. Rženi kruh"><label for="ca">Drugi zapisi (ločeni z vejico)</label><input id="ca" placeholder="npr. rzeni kruh, rye bread"><small>Iskanje ne loči č, š, ž in velikih črk. Z vzdevki ga najdeš pod vsakim zapisom.</small><div class="row"><button data-sa="close">Prekliči</button><button class="go" data-sa="csave">Ustvari</button></div>`)}
+const findFolder=n=>{const k=norm(n);return FD.folders.find(f=>norm(f.name)===k||(f.aliases||[]).some(a=>norm(a)===k))};
+let NL=null;
+function mealInfo(t){const bs=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-120*6e4&&ts(x)<=t+30*6e4).sort((a,b)=>ts(a)-ts(b));
+  return{bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null}}
+function newLogSheet(){
+  const f=curF();if(!f)return;const now=Date.now();
+  const rec=D?D.raw.tr.filter(x=>x.carbs>0&&ts(x)>now-12*36e5).sort((a,b)=>ts(b)-ts(a)).slice(0,6):[];
+  NL={fid:f.id,rec};
+  const opts=rec.map((x,i)=>{const mi=mealInfo(ts(x));
+    return`<button class="opt${i===0?' on':''}" data-sa="sel" data-i="${i}">${fmtT(ts(x))} · ${Math.round(x.carbs)} g ${esc(x.foodType||'')}<small>${mi.bolus?f1(mi.bolus)+' E':'brez odmerka'}</small></button>`}).join('');
+  openSheet(`<h3>Nov vnos · ${esc(f.name)}</h3>
+  ${rec.length?`<label>Kateri obrok iz Nightscouta?</label><div id="nlopts">${opts}<button class="opt" data-sa="sel" data-i="-1">Vnesi ročno</button></div>`:`<p>Ni zadnjih vnosov ogljikovih hidratov v Nightscoutu. Vnesi ročno.</p>`}
+  <div id="nlman" style="display:${rec.length?'none':'block'}"><div class="g2"><div><label>Ogljikovi hidrati (g)</label><input id="nlc" type="number" inputmode="decimal"></div><div><label>Odmerek (E)</label><input id="nlb" type="number" inputmode="decimal" step="0.1"></div><div><label>Obrok pred (min)</label><input id="nla" type="number" inputmode="numeric" value="0"></div><div><label>Odmerek pred jedjo (min)</label><input id="nlo" type="number" inputmode="numeric" value="0"></div></div></div>
+  <label for="nlq">Količina</label><input id="nlq" placeholder="npr. 2 rezini, 150 g, 1 puding">
+  <label for="nln">Opomba</label><input id="nln" placeholder="neobvezno">
+  <label>Kontekst (neobvezno)</label>${cxHtml([])}
+  <div class="row"><button data-sa="close">Prekliči</button><button class="go" data-sa="nlsave">Shrani</button></div>`)}
+function nlSave(){
+  const f=curF();if(!f||!NL)return;
+  const selEl=document.querySelector('#nlopts .opt.on'),si=selEl?+selEl.dataset.i:-1,ctx=[...document.querySelectorAll('#sheet .cx.on')].map(b=>b.dataset.c);
+  let t,carbs,bolus,off;
+  if(si>=0&&NL.rec[si]){const x=NL.rec[si];t=ts(x);carbs=x.carbs;const mi=mealInfo(t);bolus=mi.bolus;off=mi.off}
+  else{carbs=+($('nlc')&&$('nlc').value)||0;bolus=+($('nlb')&&$('nlb').value)||0;t=Date.now()-(+($('nla')&&$('nla').value)||0)*6e4;off=bolus>0?-(+($('nlo')&&$('nlo').value)||0):null}
+  if(!carbs&&!bolus){toast('Vpiši vsaj ogljikove hidrate ali odmerek');return}
+  let start=null;if(D){const g=D.raw.E.length?gAt(D.raw.E,t):null;start=t>Date.now()||g==null?D.mmol:g/K}
+  f.logs.push({id:uid(),t,qty:$('nlq').value.trim(),note:$('nln').value.trim(),carbs,bolus,off,start,sens:TODAY.pct,ctx,curve:[],done:false,excl:false});
+  saveF();closeSheet();renderFolder();toast('Vnos shranjen. Krivulja se dopolni v 4 urah.');fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
+function entrySheet(id){
+  const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l),p=resample(l);
+  openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${p?chartSVG([p]):'<p>Krivulja še nastaja.</p>'}
+  <p><b>${l.qty?esc(l.qty)+' · ':''}${l.carbs?Math.round(l.carbs)+' g':'—'}${l.bolus?' · '+f1(l.bolus)+' E':''}</b>${timing(l)}</p>
+  <p>${l.start!=null?'Začetna glukoza '+f1(l.start)+'.':''}${m?' Vrh '+f1(m.peak)+' po '+m.tp+' min.':''}${m&&m.low?' Kasneje je glukoza padla pod 3,9.':''}${l.sens!=null?' Občutljivost dneva: '+sgn(l.sens)+' %.':''}</p>
+  <label>Kontekst</label>${cxHtml(l.ctx)}
+  <label for="en">Opomba</label><input id="en" value="${esc(l.note)}" data-id="${l.id}">
+  <div class="row"><button data-sa="ex" data-id="${l.id}">${l.excl?'Vključi nazaj':'Izloči iz povprečja'}</button><button class="dg" data-sa="del" data-id="${l.id}">Izbriši</button></div>
+  <div class="row"><button class="go" data-sa="close">Zapri</button></div>`);
+  $('sheet').dataset.entry=id}
+function menuSheet(){
+  const f=curF();if(!f)return;const others=FD.folders.filter(x=>x.id!==f.id);
+  openSheet(`<h3>Uredi mapo</h3><label for="mn">Ime</label><input id="mn" value="${esc(f.name)}"><label for="ma">Drugi zapisi (ločeni z vejico)</label><input id="ma" value="${esc((f.aliases||[]).join(', '))}">
+  <label for="mg">Skupina</label><select id="mg"><option value="auto">Samodejno po krivulji</option>${GR.map(g=>`<option value="${g}"${f.group===g?' selected':''}>${g}</option>`).join('')}</select>
+  ${others.length?`<label for="mm">Združi z drugo mapo (njeni vnosi se prenesejo sem)</label><select id="mm"><option value="">—</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>`:''}
+  <div class="row"><button class="dg" data-sa="fdel">Izbriši mapo</button><button class="go" data-sa="msave">Shrani</button></div><div class="row"><button data-sa="close">Zapri</button></div>`)}
+function exportF(){const b=new Blob([JSON.stringify(FD,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='interpret-hrana.json';document.body.appendChild(a);a.click();a.remove();toast('Kopija je v prenosih')}
+$('ffile').onchange=e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();
+  r.onload=()=>{try{const x=JSON.parse(r.result);if(!x||!Array.isArray(x.folders))throw 0;
+    x.folders.forEach(nf=>{const ex=FD.folders.find(f=>f.id===nf.id);if(!ex)FD.folders.push(nf);else nf.logs.forEach(l=>{if(!ex.logs.some(y=>y.id===l.id))ex.logs.push(l)})});
+    saveF();renderList();toast('Kopija uvožena')}catch(err){toast('Datoteka ni veljavna kopija')}};r.readAsText(file);e.target.value=''};
+$('fq').oninput=e=>{FV.q=e.target.value;renderList()};
+
+/* ---------- dogodki ---------- */
+document.addEventListener('click',e=>{
+  const wk=e.target.closest('[data-wk]');
+  if(wk){const lo=wk.dataset.wk==='lo';e.stopPropagation();e.preventDefault();
+    openSheet(`<h3>${lo?'Hipoglikemije':'Hiperglikemije'} v zadnjih 7 dneh</h3><p><b>${WK?(lo?WK.lo:WK.hi):'—'}</b> ${lo?'epizod: vsaj 3 zaporedni odčitki pod 3,9 mmol/l.':'epizod: vsaj 5 zaporednih odčitkov nad 10 mmol/l.'}</p><p style="opacity:.7">Zaporedni odčitki, ki ne ustrezajo pogoju, epizodo prekinejo. Ena epizoda se šteje enkrat.</p><div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  if(e.target.closest('[data-back]')){back();return}
+  const sm=e.target.closest('.sem[data-k]');
+  if(sm){const x=SIG[sm.dataset.k];if(!x){openSheet(`<h3>Še ni podatkov</h3><p>Odpri nastavitve in dodaj žeton ali poskusi Demo.</p><div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+    openSheet(`<h3>${x.t}: ${{g:'zeleno',y:'rumeno',r:'rdeče',n:''}[x.c]}</h3>${x.r.map(t=>`<p>${t}</p>`).join('')}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+  const bc=e.target.closest('.bc[data-d]');
+  if(bc){const d=DAYS[+bc.dataset.d];if(!d)return;
+    const dn=new Date(d.ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
+    openSheet(`<h3>${dn}</h3><p><b>${d.pct==null?'Za ta dan ni dovolj podatkov za oceno.':`${sgn(d.pct)} % · ${Math.abs(d.pct)<5?'kot pričakovano (stopnja 0)':(d.pct>0?'večja odpornost':'večja občutljivost')+' (stopnja '+sgn(lvl(d.pct))+' od 3)'}`}</b></p>${d.i?tddBar(d.i)+`<p>Pričakovano ${f1(d.i.e)} E (bazal po profilu ${f1(d.i.bs)} + obroki ${f1(d.i.cu)}). Dejansko ${f1(d.i.a)} E (D ${f1(d.i.ba)} + H ${f1(d.i.bo)}).${d.today?' Zadnjih 24 h.':''}${d.i.xi>0||d.i.xc>0?` Izločeno: ${f1(d.i.xi)} E bolusa in ${f1(d.i.xc)} E hitrih ogljikovih hidratov (hipoglikemija po bolusu brez obroka).`:''}</p><p style="opacity:.7">Odstotek je razlika dejanskega proti pričakovanemu. Bolus brez vnesenih ogljikovih hidratov šteje kot dodaten inzulin.</p>`:''}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='open'){FV.id=b.dataset.id;FV.filter='all';go('food');const f=curF();if(f)fillCurves(f.logs).then(c=>{if(c&&SCR==='food'&&FV.id===f.id)renderFolder()})}
+  else if(a==='fg'){FV.g=b.dataset.g;renderList()}
+  else if(a==='create')createSheet(b.dataset.name||'');
+  else if(a==='filt'){FV.filter=b.dataset.k;renderFolder()}
+  else if(a==='newlog')newLogSheet();
+  else if(a==='entry')entrySheet(b.dataset.id);
+  else if(a==='menu')menuSheet();
+  else if(a==='export')exportF();
+  else if(a==='import')$('ffile').click()});
+$('sheet').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sa]');if(!b)return;const a=b.dataset.sa,f=curF();
+  if(a==='close')closeSheet();
+  else if(a==='cx'){b.classList.toggle('on');const id=$('sheet').dataset.entry;
+    if(id&&f){const l=f.logs.find(x=>x.id===id);if(l){l.ctx=[...document.querySelectorAll('#sheet .cx.on')].map(x=>x.dataset.c);saveF();renderFolder()}}}
+  else if(a==='sel'){document.querySelectorAll('#nlopts .opt').forEach(x=>x.classList.toggle('on',x===b));$('nlman').style.display=b.dataset.i==='-1'?'block':'none'}
+  else if(a==='nlsave')nlSave();
+  else if(a==='csave'){const name=$('cn').value.trim();if(!name){toast('Vpiši ime živila');return}
+    const ex=findFolder(name);if(ex){closeSheet();FV.id=ex.id;FV.filter='all';if(SCR!=='food')go('food');else renderFolder();toast('Ta mapa že obstaja, odprta je.');return}
+    const al=$('ca').value.split(',').map(s=>s.trim()).filter(Boolean),nf={id:uid(),name,aliases:al,group:'auto',logs:[]};
+    FD.folders.push(nf);saveF();closeSheet();FV.q='';$('fq').value='';FV.id=nf.id;FV.filter='all';go('food')}
+  else if(a==='ex'){const l=f&&f.logs.find(x=>x.id===b.dataset.id);if(l){l.excl=!l.excl;saveF();closeSheet();renderFolder()}}
+  else if(a==='del'){if(f&&confirm('Izbrišem ta vnos?')){f.logs=f.logs.filter(x=>x.id!==b.dataset.id);saveF();closeSheet();renderFolder()}}
+  else if(a==='msave'&&f){const name=$('mn').value.trim();if(!name){toast('Ime ne sme biti prazno');return}
+    f.name=name;f.aliases=$('ma').value.split(',').map(s=>s.trim()).filter(Boolean);f.group=$('mg').value;
+    const mid=$('mm')&&$('mm').value;if(mid){const o=FD.folders.find(x=>x.id===mid);if(o){f.logs.push(...o.logs);f.aliases.push(o.name,...(o.aliases||[]));f.aliases=[...new Set(f.aliases)];FD.folders=FD.folders.filter(x=>x.id!==mid);toast('Mapi združeni')}}
+    saveF();closeSheet();renderFolder()}
+  else if(a==='fdel'){if(f&&confirm(`Izbrišem mapo »${f.name}« z vsemi vnosi?`)){FD.folders=FD.folders.filter(x=>x.id!==f.id);saveF();closeSheet();NAV=['home','foods'];show('foods')}}});
+$('sheet').addEventListener('change',e=>{if(e.target.id==='en'){const f=curF(),l=f&&f.logs.find(x=>x.id===e.target.dataset.id);if(l){l.note=e.target.value.trim();saveF()}}});
+$('gear').onclick=()=>{openSheet(`<label for="url">Naslov Nightscouta</label><input id="url" placeholder="https://tvoj-nightscout.com" inputmode="url" autocapitalize="off" value="${esc(S.url)}"><label for="tok">Žeton (samo za branje)</label><input id="tok" type="password" autocapitalize="off" placeholder="interpret-xxxxxxxx" value="${esc(S.token)}"><div class="row"><button id="dm">Demo</button><button data-sa="close">Zapri</button><button class="go" id="sv">Shrani</button></div><label for="impd">Uvoz zgodovine (za stolpce in preverjanje natančnosti)</label><select id="impd"><option value="30">30 dni</option><option value="60">60 dni</option><option value="90" selected>90 dni</option></select><div class="row"><button id="imp">Uvozi</button><button id="btv">Zadnja natančnost</button></div><small id="imps">Shranjeno samo na tej napravi. Uvoz lahko traja minuto ali dve.</small>`);
+  $('imp').onclick=()=>{S.url=$('url').value.trim();S.token=$('tok').value.trim();try{localStorage.setItem('interpret',JSON.stringify(S))}catch(e){}importHist(+$('impd').value)};
+  $('btv').onclick=()=>{let b=null;try{b=JSON.parse(localStorage.getItem(BKEY)||'null')}catch(e){}if(b)openSheet(btHtml(b));else $('imps').textContent='Še ni rezultata. Najprej uvozi zgodovino.'};
+  $('dm').onclick=()=>{closeSheet();demo()};
+  $('sv').onclick=()=>{S.url=$('url').value.trim();S.token=$('tok').value.trim();try{localStorage.setItem('interpret',JSON.stringify(S))}catch(e){}closeSheet();load()}};
+$('shade').onclick=closeSheet;
+
+[[9,6,24],[30,9,15],[58,5,20],[82,8,13],[46,17,18],[72,21,12],[14,24,12]].forEach(([x,y,s],i)=>{
+  const e=document.createElement('div');e.className='sp';e.style.cssText=`left:${x}%;top:${y}dvh;width:${s}px;height:${s}px;animation-delay:${(i*.9).toFixed(1)}s;animation-duration:${4.6+i%3*1.1}s`;document.body.appendChild(e)});
+(function(){const sc=$('bars');
+ sc.addEventListener('wheel',e=>{e.preventDefault();sc.scrollLeft+=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)},{passive:false});
+ let dn=false,x0=0,s0=0,moved=false;
+ sc.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dn=true;moved=false;x0=e.clientX;s0=sc.scrollLeft});
+ window.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-x0;if(Math.abs(dx)>4)moved=true;sc.scrollLeft=s0-dx});
+ window.addEventListener('pointerup',()=>{dn=false});
+ sc.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true)})();
+let HL=null;
+function haptic(){try{if(navigator.vibrate&&navigator.vibrate(14))return}catch(e){}
+  try{if(!HL){HL=document.createElement('label');HL.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';HL.innerHTML='<input type="checkbox" switch>';document.body.appendChild(HL)}HL.click()}catch(e){}}
+(function(){let last=-1;const sc=$('bars');
+ const tick=()=>{const cs=sc.querySelectorAll('.bc');if(!cs.length)return;const w=cs[0].offsetWidth||72,c=Math.round((sc.scrollLeft+sc.clientWidth/2)/w);if(c!==last){if(last!==-1)haptic();last=c}};
+ sc.addEventListener('scroll',tick,{passive:true});sc.addEventListener('touchmove',tick,{passive:true});sc.addEventListener('touchstart',tick,{passive:true})})();
+buildDays();drawHome();load();setInterval(load,60000);
+</script></body></html>
