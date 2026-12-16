@@ -1116,6 +1116,7 @@ function strategyHtml(sl,all){
   if(!b)return h+`<p>${all.length?'Za strategijo je potreben vsaj en vnos z odmerkom in končano krivuljo.':'Še ni vnosov.'}</p>`;
   const[l,m]=b;
   h+=`<p class="big">Najbolje se je odneslo: ${f1(l.bolus)} E bolusa${l.iob?' + '+f1(l.iob)+' E IOB':''} za ${Math.round(l.carbs)} g${icr(l)?` (ICR ${icr(l)})`:''}${tPart(l)?', '+tPart(l):''}. Vrh ${f1(m.peak)}${m.low?', kasneje pod 3,9 mmol/l':''}.</p>`;
+  {const oc=all.filter(overCorr);if(oc.length)h+=`<p><b>Korekcije z inzulinom:</b> ${oc.length} od ${all.length} vnosov je po korekciji vodilo v padec in ogljikove hidrate za hipo. Manjši korekcijski bolus in prej.</p>`}
   const sp=TODAY.pct;
   if(sp!=null&&l.sens!=null){const d=sp-l.sens;
     h+=`<p>${d<=-8?`Danes si ${Math.abs(d)} točk bolj občutljiva kot takrat: razmisli o manj inzulina.`:d>=8?`Danes si ${d} točk bolj odporna kot takrat: razmisli o več inzulina.`:'Danes je občutljivost podobna kot takrat.'}</p>`}
@@ -1191,6 +1192,7 @@ function syncLog(l){
   const mi=mealInfo(l.t);l.bolus=mi.bolus;l.off=mi.off;l.iob=mi.iob;l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,end:mi.end};
   {const r=isRescue(l.t,x.carbs,D.raw.E,D.raw.tr);if(l.rescue&&!r&&l.excl)l.excl=false;l.rescue=r;if(r)l.excl=true}
   return true}
+function overCorr(l){const ev=l.ev;return !!(ev&&ev.ins&&ev.ins.length&&ev.resc&&ev.resc.length)}
 function evOutcome(ev){if(!ev)return null;if(ev.resc&&ev.resc.length)return'preveč inzulina (hipoglikemija po bolusu)';if(ev.ins&&ev.ins.length)return'premalo inzulina (potrebna korekcija)';return'približno prav'}
 function evText(l){const ev=l.ev;if(!ev)return'';const fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),o=l.off,R=[];
   if(l.bolus&&o!=null)R.push(['Prebolus',o<=-2?`${-o} min pred obrokom`:o>=2?`${o} min po obroku`:'ob obroku']);
@@ -1234,14 +1236,17 @@ function entrySheet(id){
   if(l.rescue)rows.push(['Vrsta','korekcija hipoglikemije']);
   else{
     if(l.bolus&&o!=null)rows.push(['Prebolus',o<=-2?`${-o} min pred obrokom`:o>=2?`${o} min po obroku`:'ob obroku']);
-    if(l.bolus)rows.push(['Bolus',`${f1(l.bolus)} E`]);
+    {const bl=ev&&ev.bols&&ev.bols.length?ev.bols.slice().sort((a,b)=>a.t-b.t):null;
+      if(bl){const sm=bl.reduce((a,x)=>a+x.u,0);rows.push(['Bolus',bl.length>1?`${f1(sm)} E<br><span style="font-size:13px;font-weight:700;opacity:.7">${bl.map(x=>f1(x.u)+' E ('+fm(x.t)+')').join(' + ')}</span>`:`${f1(sm)} E`])}
+      else if(l.bolus)rows.push(['Bolus',`${f1(l.bolus)} E`])}
     if(ev&&ev.iob!=null)rows.push(['IOB',`${f1(ev.iob)} E`]);
-    if(ev&&ev.ins&&ev.ins.length)rows.push(['Korekcije',ev.ins.map(x=>`+${f1(x.u)} E (${fm(x.t)})`).join('<br>')]);
+    if(ev&&ev.ins&&ev.ins.length)rows.push(['Korekcije',ev.ins.slice().sort((a,b)=>a.t-b.t).map(x=>`+${f1(x.u)} E (${fm(x.t)})`).join('<br>')]);
     if(ev){let res;
-      if(ev.resc&&ev.resc.length){const lo=D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null;res=`${lo!=null&&lo<3.9*K?'hipa':'padec'} → korekcija ${ev.resc.reduce((a,x)=>a+x.g,0)} g OH (${ev.resc.map(x=>fm(x.t)).join(', ')})`}
+      if(ev.resc&&ev.resc.length){const lo=D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null;res=`${lo!=null&&lo<3.9*K?'hipa':'padec'} → korekcija ${ev.resc.reduce((a,x)=>a+x.g,0)} g OH (${ev.resc.slice().sort((a,b)=>a.t-b.t).map(x=>fm(x.t)).join(', ')})`}
       else if(ev.ins&&ev.ins.length)res='dvig → korekcija z inzulinom';
       else res='v redu, brez korekcij';
-      rows.push(['Rezultat',res])}}
+      rows.push(['Rezultat',res]);
+      if(overCorr(l)){const tu=ev.ins.reduce((a,x)=>a+x.u,0);rows.push(['Ocena',`prevelik padec: korekcije (${f1(tu)} E) + obrok → naslednjič manjši korekcijski bolus in prej`])}}}
   if(l.start!=null)rows.push(['Začetna glukoza',`${f1(l.start)} mmol/l`]);
   if(m)rows.push(['Vrh',`${f1(m.peak)} mmol/l · ${m.tp} min`]);
   if(m&&m.low)rows.push(['Hipoglikemija','pod 3,9 mmol/l']);
