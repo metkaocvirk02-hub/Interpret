@@ -221,11 +221,9 @@ body::after{display:none}
    <button class="w sem" data-k="ex"><div class="o n" id="o-ex"></div>telovadba</button>
    <button class="w sem" data-k="me"><div class="o n" id="o-me"></div>obrok</button>
    <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
-   <button class="w sem" data-k="ca"><div class="o n" id="o-ca"></div>kanila</button>
   </div>
-  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button><div id="bub"></div></div>
+  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
  </div>
- <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
@@ -376,7 +374,7 @@ async function fillDays(){
     const iso=x=>new Date(x).toISOString();
     try{const tr=await q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=2000`);
       const en=(await getEntries(ms,to+4*36e5)).filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills);
-      const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)};
+      const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]=Object.assign({pct:r.pct,n:r.n,v:4,i:tlInfo(r)},dayCnt(en,ms,to));
       try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
       buildDays();renderBars()}catch(x){}}}
   finally{FWB=false}}
@@ -644,9 +642,11 @@ function parseCyc(t){const out=[],now=Date.now();
   return out.sort((a,b)=>a.s-b.s)}
 const isPer=ms=>CYC.some(r=>ms>=r.s&&ms<r.s+r.n*864e5-36e5);
 function cycDay(ms){let st=null;for(const r of CYC)if(r.s<=ms+36e5)st=r.s;return st==null?null:Math.round((ms-st)/864e5)+1}
+function dayCnt(en,ms,to){const a=en.filter(e=>e.mills>=ms&&e.mills<to);if(a.length<200)return{lo:null,hi:null};const c=countEps(a,ms);return{lo:c.lo,hi:c.hi}}
+function todayCnt(){try{if(D&&D.raw&&D.raw.E.length){const t0=dayStart(Date.now()),a=D.raw.E.filter(e=>e.mills>=t0);if(a.length>=20){const c=countEps(a,t0);return{lo:c.lo,hi:c.hi}}}}catch(e){}return{lo:null,hi:null}}
 function allPct(){const m=new Map();
-  for(const k in DC){const c=DC[k];if(c&&c.v===4&&c.pct!=null){const p=k.split('-');m.set(k,{ms:new Date(+p[0],+p[1]-1,+p[2]).getTime(),pct:c.pct})}}
-  for(const d of DAYS)if(d.pct!=null)m.set(dkey(d.ms),{ms:d.ms,pct:d.pct});
+  for(const k in DC){const c=DC[k];if(c&&c.v===4&&c.pct!=null){const p=k.split('-');m.set(k,{ms:new Date(+p[0],+p[1]-1,+p[2]).getTime(),pct:c.pct,lo:c.lo,hi:c.hi})}}
+  for(const d of DAYS)if(d.pct!=null){const c=d.today?todayCnt():(DC[dkey(d.ms)]||{});m.set(dkey(d.ms),{ms:d.ms,pct:d.pct,lo:c.lo,hi:c.hi})}
   return[...m.values()].sort((a,b)=>a.ms-b.ms)}
 function renderCyc(){
   const P=allPct(),n=1;
@@ -691,7 +691,7 @@ async function loadLong(){
       const iso=x=>new Date(x).toISOString();
       try{const tr=await q(`/api/v1/treatments.json?find[created_at][$gte]=${iso(ms-4*36e5)}&find[created_at][$lte]=${iso(to)}&count=2000`);
         const en=(await getEntries(ms,to+4*36e5)).filter(e=>e.sgv&&e.mills).sort((a,b)=>a.mills-b.mills);
-        const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)};done++;
+        const tl=buildTL(tr,PROF,ms,to,en),r=tlPct(tl,ms,to,20);DC[k]=Object.assign({pct:r.pct,n:r.n,v:4,i:tlInfo(r)},dayCnt(en,ms,to));done++;
         if(r.pct==null)miss++;else miss=0;
         if(done%5===0){try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}if(SCR==='cyc')renderCyc()}
         if(miss>=21)break}catch(x){break}}
@@ -753,9 +753,9 @@ function canWidget(){
   const pumpRow=`<div style="display:flex;gap:10px;align-items:center;margin-top:12px"><div id="pumpw" style="flex:1;min-width:0;border:3px solid #2a2530;border-radius:20px;padding:10px 12px;cursor:pointer"></div><span class="cc pf" id="fillc" style="flex:none;cursor:pointer">–</span></div>`,top=`<div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0">Kanila / črpalka</h4><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`;
   if(!c){el.innerHTML=top+'<p>Ni podatkov.</p>'+pumpRow;pumpWidget();return}
   {const bg=c.c==='r'?'#ff9ea0':c.c==='y'?'#ffe08a':'';if(bg){el.style.setProperty('background',bg,'important');el.style.setProperty('background-image','none','important')}else{el.style.removeProperty('background');el.style.removeProperty('background-image')}}
-  const head=c.c==='r'?'Zaznana napaka':c.c==='y'?'Možna težava':c.c==='g'?'Vse deluje':'Učim se';
+  const head=c.c==='r'?'Zaznana napaka':c.c==='y'?'Možna težava':c.c==='g'?'Kanila v redu':'Kanila: učim se',dot=c.c==='r'?'#ff6b70':c.c==='y'?'#ffc24d':c.c==='g'?'#8fd16f':'#e4dfd5';
   let g='';
-  if(D&&D.raw&&D.raw.E.length){
+  if((c.c==='r'||c.c==='y')&&D&&D.raw&&D.raw.E.length){
     const now=Date.now(),inf=c.info,t0=inf?Math.min(inf.t-60*6e4,now-3*36e5):now-4*36e5,t1=now+10*6e4,W=300,H=110,x=t=>6+(t-t0)/(t1-t0)*(W-12);
     const pts=D.raw.E.filter(e=>e.mills>=t0).map(e=>[e.mills,e.sgv/K]);
     if(pts.length>2){
@@ -769,7 +769,7 @@ function canWidget(){
       const bs=D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>0&&!b.automatic&&ts(b)>=t0);
       let lastX=-99,up=0;for(const b of bs){const bx=x(ts(b)),fw=FL[ts(b)]||0;up=bx-lastX<34?up^1:0;lastX=bx;g+=`<line x1="${bx}" x2="${bx}" y1="${H-4}" y2="${H-22}" stroke="#2a2530" stroke-width="2.5"/><circle cx="${bx}" cy="${H-24}" r="5" fill="${fw===2?'#ff6b70':fw===1?'#ffc24d':'#8fd16f'}" stroke="#2a2530" stroke-width="2.5"/><text x="${bx+8}" y="${H-(up?34:20)}" font-size="11" font-weight="800" fill="#2a2530">${f1(b.insulin)} E</text>`}
       g+='</svg>'+(inf?'<div style="font-size:12px;opacity:.7;margin-top:2px">črna: dejansko · črtkana: pričakovano po tvojem običajnem odzivu</div>':'')}}
-  el.innerHTML=top+`<div style="font-size:22px;font-weight:900;margin:6px 0 4px">${head}</div><p>${esc(c.r[c.r.length>1?1:0])}</p>${g}`+pumpRow;pumpWidget()}
+  el.innerHTML=top+`<div style="display:flex;align-items:center;gap:12px;margin-top:10px"><i style="flex:none;width:30px;height:30px;border-radius:50%;background:${dot};border:3px solid #2a2530"></i><span style="font-size:20px;font-weight:900">${head}</span></div>${c.c==='r'||c.c==='y'?`<p style="margin:8px 0 0">${esc(c.r[c.r.length>1?1:0])}</p>${g}`:''}`+pumpRow;pumpWidget()}
 function flagBols(){const n=Date.now();return D&&D.raw?D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>=.5&&n-ts(b)<24*36e5&&n-ts(b)>=0).sort((a,b)=>ts(b)-ts(a)):[]}
 function flagSheet(sel){const bs=flagBols(),hm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),st=t=>FL[t]===2?'100 %':FL[t]===1?'50 %':'—';
   if(!bs.length){openSheet(`<h3>Bolus, ki ga nisi dobila</h3><p>Ni bolusov v zadnjih 24 h.</p><div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
@@ -959,8 +959,8 @@ function drawHome(){
   drawWeek();
   $('demob').style.display=D&&D.demo?'block':'none';
   if(D){const r=D.demo?D.demo.today:(D.tl?tlPct(D.tl,Date.now()-24*36e5,Date.now(),6):{pct:null,n:0});TODAY.pct=r.pct;TODAY.n=r.n;TODAY.info=tlInfo(r);
-    SIG=signals();for(const k of['ex','sl','me','ca'])$('o-'+k).className='o '+SIG[k].c;
-    $('mini').innerHTML=miniSVG()}
+    SIG=signals();for(const k of['ex','sl','me'])$('o-'+k).className='o '+SIG[k].c;
+    }
   try{bubbles()}catch(e){}
   buildDays();const p=TODAY.pct;
   $('pbig').textContent=p==null?'—':sgn(p)+' %';
@@ -1028,7 +1028,7 @@ async function importHist(days){
   out.textContent='Računam …';await sleep(30);
   try{learnResp(H.tr,H.E)}catch(e){}
   H.tl=buildTL(H.tr,PROF,dayMs(days),Date.now(),H.E);
-  for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]={pct:r.pct,n:r.n,v:4,i:tlInfo(r)}}
+  for(let i=days;i>=1;i--){const ms=dayMs(i),to=dayMs(i-1),r=tlPct(H.tl,ms,to,20);DC[dkey(ms)]=Object.assign({pct:r.pct,n:r.n,v:4,i:tlInfo(r)},dayCnt(H.E,ms,to))}
   try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(e){}
   buildDays();renderBars();
   const bt=backtest(H);try{localStorage.setItem(BKEY,JSON.stringify(bt))}catch(e){}
@@ -1049,7 +1049,7 @@ async function loadWeek(){
 /* ---------- navigacija ---------- */
 function show(n){SCR=n;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+n));
   $('fab').style.display=n==='food'?'block':'none';
-  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();else if(n==='sym')renderSym();
+  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();else if(n==='sym'){renderSym();symFill()}
   const el=$('s-'+n);if(el)el.scrollTop=0}
 const go=n=>{NAV.push(n);show(n)};
 const back=()=>{if(NAV.length>1)NAV.pop();show(NAV[NAV.length-1])};
@@ -1068,9 +1068,18 @@ const symCat=n=>{const c=SYCATS.find(x=>x[2].includes(n));return c?c[0]:(SYM.c.f
 const symCol=n=>(SYCATS.find(x=>x[0]===symCat(n))||SYCATS[4])[1];
 function dayTags(ms){const r=SYM.d[dkey(ms)],t=r?r.t.slice():[];if(isPer(ms)&&!t.includes('Krvavanje'))t.unshift('Krvavanje');return t}
 function symStats(){const P=allPct(),rows={},base=[];
-  for(const p of P){const t=dayTags(p.ms);if(!t.length)base.push(p.pct);t.forEach(n=>(rows[n]=rows[n]||[]).push(p))}
-  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
-  return{base:avg(base),nb:base.length,rows:Object.keys(rows).map(n=>({n,v:rows[n],m:avg(rows[n].map(x=>x.pct))})).sort((a,b)=>b.v.length-a.v.length)}}
+  for(const p of P){const t=dayTags(p.ms);if(!t.length)base.push(p);t.forEach(n=>(rows[n]=rows[n]||[]).push(p))}
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,
+    sm=v=>{const pc=avg(v.map(x=>x.pct)),l=v.filter(x=>x.lo!=null),h=v.filter(x=>x.hi!=null);return{m:pc==null?null:Math.round(pc),lo:avg(l.map(x=>x.lo)),hi:avg(h.map(x=>x.hi)),nc:l.length}};
+  return{base:base.length?Math.round(avg(base.map(x=>x.pct))):null,bs:sm(base),nb:base.length,rows:Object.keys(rows).map(n=>Object.assign({n,v:rows[n]},sm(rows[n]))).sort((a,b)=>b.v.length-a.v.length)}}
+async function symFill(){
+  if(!S.token||(D&&D.demo)||FWB||!PROF)return;FWB=true;let done=0;
+  try{const ks=Object.keys(DC).filter(k=>DC[k]&&DC[k].v===4&&DC[k].lo===undefined).sort().reverse().slice(0,150);
+    for(const k of ks){const p=k.split('-'),ms=new Date(+p[0],+p[1]-1,+p[2]).getTime(),to=ms+864e5;
+      try{const en=(await getEntries(ms,to)).filter(e=>e.sgv&&e.mills);Object.assign(DC[k],dayCnt(en,ms,to));done++;
+        if(done%6===0){try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}if(SCR==='sym')renderSym()}}catch(x){break}
+      await sleep(20)}
+  }finally{FWB=false;try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}if(SCR==='sym')renderSym()}}
 function symWidget(){const el=$('symw');if(!el)return;const t=dayTags(dayStart(Date.now())),st=symStats();
   const top=st.base==null?null:st.rows.filter(r=>r.v.length>=3).map(r=>({n:r.n,d:r.m-st.base,c:r.v.length})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];
   el.innerHTML=`<h4>Simptomi</h4><p><b>Danes: ${t.length?esc(t.join(', ')):'brez vnosa'}</b></p>${top?`<p>${esc(top.n)}: ${sgn(top.d)} % proti običajnim dnevom (${dni(top.c)})</p>`:''}`}
@@ -1084,13 +1093,13 @@ function renderSym(){
   $('sy1').innerHTML=`<h4 style="display:flex;justify-content:space-between;align-items:center;margin:0 0 8px"><button data-synav="-1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">‹</button><span>${MN[SYCAL.m]} ${SYCAL.y}</span><button data-synav="1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">›</button></h4>
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;font-weight:800;opacity:.6;margin-bottom:4px">${['P','T','S','Č','P','S','N'].map(x=>`<span>${x}</span>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${cells}</div>`;
-  const st=symStats();
-  $('sy2').innerHTML=`<h4>Odpornost po simptomih</h4>`+(st.rows.length?`<div class="etb">${SYCATS.map(([cn,cc])=>{const rs=st.rows.filter(r=>symCat(r.n)===cn);return rs.length?`<div style="background:${cc};padding:6px 16px"><span style="opacity:1;font-size:13px;color:#2a2530">${cn}</span></div>`+rs.map(r=>`<div data-syrow="${esc(r.n)}" style="cursor:pointer"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${symCol(r.n)};border:2px solid #2a2530;margin-right:7px"></i>${esc(r.n)}<br><small style="font-weight:700">${dni(r.v.length)}${st.base!=null&&r.m!=null?` · ${sgn(r.m-st.base)} proti običajnim`:''}</small></span><b>${r.m==null?'—':sgn(r.m)+' %'}</b></div>`).join(''):''}).join('')}${st.base!=null?`<div><span>Brez simptomov<br><small style="font-weight:700">${dni(st.nb)}</small></span><b>${sgn(st.base)} %</b></div>`:''}</div>`:'<p>Tapni dan v koledarju in označi simptome. Tukaj se bo zbrala povprečna odpornost za vsakega.</p>')}
+  const st=symStats(),hh=r=>r.lo!=null||r.hi!=null?` · hipe ${r.lo==null?'–':f1(r.lo)} · hiper ${r.hi==null?'–':f1(r.hi)} / dan`:'';
+  $('sy2').innerHTML=`<h4>Občutljivost po simptomih</h4>`+(st.rows.length?`<div class="etb">${SYCATS.map(([cn,cc])=>{const rs=st.rows.filter(r=>symCat(r.n)===cn);return rs.length?`<div style="background:${cc};padding:6px 16px"><span style="opacity:1;font-size:13px;color:#2a2530">${cn}</span></div>`+rs.map(r=>`<div data-syrow="${esc(r.n)}" style="cursor:pointer"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${symCol(r.n)};border:2px solid #2a2530;margin-right:7px"></i>${esc(r.n)}<br><small style="font-weight:700">${dni(r.v.length)}${hh(r)}</small></span><b>${r.m==null?'—':sgn(r.m)+' %'}</b></div>`).join(''):''}).join('')}${st.base!=null?`<div><span>Brez simptomov<br><small style="font-weight:700">${dni(st.nb)}${hh(st.bs)}</small></span><b>${sgn(st.base)} %</b></div>`:''}</div>`:'<p>Tapni dan v koledarju in označi simptome. Tukaj se bo zbrala povprečna odpornost za vsakega.</p>')}
 function daySheet(ms){
   const k=dkey(ms),r=SYM.d[k]||{t:[],n:''},tg=dayTags(ms),all=symAll(),pm=allPct().find(p=>dkey(p.ms)===k),
     dn=new Date(ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
   const chip=n=>`<button class="syc" data-syt="${all.indexOf(n)}" data-ms="${ms}" style="${tg.includes(n)?'background:'+symCol(n):''}">${esc(n)}</button>`;
-  openSheet(`<h3>${dn}</h3>${pm?`<p><b>Odpornost: ${sgn(pm.pct)} %</b></p>`:''}
+  openSheet(`<h3>${dn}</h3>${pm?`<p><b>Občutljivost: ${sgn(pm.pct)} %</b></p>`:''}
   ${SYCATS.map(([cn])=>`<label>${cn}</label><div>${symIn(cn).map(chip).join('')}</div>`).join('')}
   <label>Dodaj svoje</label><div style="display:flex;gap:8px"><input id="syn" placeholder="npr. Ibuprofen 400 mg" style="flex:1;min-width:0"><select id="syc" style="font:inherit;font-size:15px;font-weight:700;padding:8px;border:3px solid #2a2530;border-radius:14px;background:#fff;max-width:130px">${SYCATS.map(([cn])=>`<option${cn==='Zdravila'?' selected':''}>${cn}</option>`).join('')}</select><button class="syc" data-syadd="${ms}" style="margin:0">+</button></div>
   <label for="syo">Opomba</label><input id="syo" data-ms="${ms}" value="${esc(r.n||'')}">
