@@ -1048,10 +1048,12 @@ const SYKEY='interpret-sym';let SYM={d:{},c:[]},SYCAL=null;
 try{const x=JSON.parse(localStorage.getItem(SYKEY)||'null');if(x&&x.d)SYM=x;if(!SYM.c)SYM.c=[]}catch(e){}
 const dni=n=>n+(n%100===1?' dan':n%100===2?' dneva':n%100===3||n%100===4?' dni':' dni');
 const saveSym=()=>{try{localStorage.setItem(SYKEY,JSON.stringify(SYM))}catch(e){toast('Shranjevanje v telefon ni uspelo')}};
-const SYS=['Krvavanje','Slabo spanje','Migrena','Izcedek','Telovadba','Bolezen','Stres'],SYM_MED=['Daleron 1000 mg'];
-const symAll=()=>[...SYS,...SYM_MED,...SYM.c.filter(x=>!SYS.includes(x)&&!SYM_MED.includes(x))];
-const SYCOL=['#ff8f9c','#9c8bdc','#ff9a52','#6fc4e0','#8fd16f','#ffd75e','#c9a27a','#7f8fa6','#e58fd9','#5fc9a8'];
-const symCol=n=>SYCOL[Math.max(0,symAll().indexOf(n))%SYCOL.length];
+const SYCATS=[['Menstruacija','#ff8f9c',['Krvavanje','Izcedek']],['Spanje','#9c8bdc',['Slabo spanje']],['Zdravje','#ff9a52',['Migrena','Bolezen']],['Aktivnost in stres','#8fd16f',['Telovadba','Stres']],['Zdravila','#6fc4e0',['Daleron 1000 mg']]];
+SYM.c=(SYM.c||[]).map(x=>typeof x==='string'?{n:x,c:'Zdravila'}:x);
+const symIn=c=>[...SYCATS.find(x=>x[0]===c)[2],...SYM.c.filter(x=>x.c===c).map(x=>x.n)];
+const symAll=()=>SYCATS.flatMap(x=>symIn(x[0]));
+const symCat=n=>{const c=SYCATS.find(x=>x[2].includes(n));return c?c[0]:(SYM.c.find(x=>x.n===n)||{c:'Zdravila'}).c};
+const symCol=n=>(SYCATS.find(x=>x[0]===symCat(n))||SYCATS[4])[1];
 function dayTags(ms){const r=SYM.d[dkey(ms)],t=r?r.t.slice():[];if(isPer(ms)&&!t.includes('Krvavanje'))t.unshift('Krvavanje');return t}
 function symStats(){const P=allPct(),rows={},base=[];
   for(const p of P){const t=dayTags(p.ms);if(!t.length)base.push(p.pct);t.forEach(n=>(rows[n]=rows[n]||[]).push(p))}
@@ -1071,16 +1073,14 @@ function renderSym(){
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;font-weight:800;opacity:.6;margin-bottom:4px">${['P','T','S','Č','P','S','N'].map(x=>`<span>${x}</span>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${cells}</div>`;
   const st=symStats();
-  $('sy2').innerHTML=`<h4>Odpornost po simptomih</h4>`+(st.rows.length?`<div class="etb">${st.rows.map((r,i)=>`<div data-syrow="${esc(r.n)}" style="cursor:pointer"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${symCol(r.n)};border:2px solid #2a2530;margin-right:7px"></i>${esc(r.n)}<br><small style="font-weight:700">${dni(r.v.length)}${st.base!=null&&r.m!=null?` · ${sgn(r.m-st.base)} proti običajnim`:''}</small></span><b>${r.m==null?'—':sgn(r.m)+' %'}</b></div>`).join('')}${st.base!=null?`<div><span>Brez simptomov<br><small style="font-weight:700">${dni(st.nb)}</small></span><b>${sgn(st.base)} %</b></div>`:''}</div>`:'<p>Tapni dan v koledarju in označi simptome. Tukaj se bo zbrala povprečna odpornost za vsakega.</p>')}
+  $('sy2').innerHTML=`<h4>Odpornost po simptomih</h4>`+(st.rows.length?`<div class="etb">${SYCATS.map(([cn,cc])=>{const rs=st.rows.filter(r=>symCat(r.n)===cn);return rs.length?`<div style="background:${cc};padding:6px 16px"><span style="opacity:1;font-size:13px;color:#2a2530">${cn}</span></div>`+rs.map(r=>`<div data-syrow="${esc(r.n)}" style="cursor:pointer"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${symCol(r.n)};border:2px solid #2a2530;margin-right:7px"></i>${esc(r.n)}<br><small style="font-weight:700">${dni(r.v.length)}${st.base!=null&&r.m!=null?` · ${sgn(r.m-st.base)} proti običajnim`:''}</small></span><b>${r.m==null?'—':sgn(r.m)+' %'}</b></div>`).join(''):''}).join('')}${st.base!=null?`<div><span>Brez simptomov<br><small style="font-weight:700">${dni(st.nb)}</small></span><b>${sgn(st.base)} %</b></div>`:''}</div>`:'<p>Tapni dan v koledarju in označi simptome. Tukaj se bo zbrala povprečna odpornost za vsakega.</p>')}
 function daySheet(ms){
   const k=dkey(ms),r=SYM.d[k]||{t:[],n:''},tg=dayTags(ms),all=symAll(),pm=allPct().find(p=>dkey(p.ms)===k),
     dn=new Date(ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
   const chip=n=>`<button class="syc" data-syt="${all.indexOf(n)}" data-ms="${ms}" style="${tg.includes(n)?'background:'+symCol(n):''}">${esc(n)}</button>`;
-  const g1=SYS,g2=all.filter(n=>!SYS.includes(n));
   openSheet(`<h3>${dn}</h3>${pm?`<p><b>Odpornost: ${sgn(pm.pct)} %</b></p>`:''}
-  <div style="margin-top:8px">${g1.map(chip).join('')}</div>
-  <label>Zdravila in drugo</label><div>${g2.map(chip).join('')}</div>
-  <div style="display:flex;gap:8px;margin-top:4px"><input id="syn" placeholder="Dodaj svoje (npr. Ibuprofen 400 mg)" style="flex:1;min-width:0"><button class="syc" data-syadd="${ms}" style="margin:0">+</button></div>
+  ${SYCATS.map(([cn])=>`<label>${cn}</label><div>${symIn(cn).map(chip).join('')}</div>`).join('')}
+  <label>Dodaj svoje</label><div style="display:flex;gap:8px"><input id="syn" placeholder="npr. Ibuprofen 400 mg" style="flex:1;min-width:0"><select id="syc" style="font:inherit;font-size:15px;font-weight:700;padding:8px;border:3px solid #2a2530;border-radius:14px;background:#fff;max-width:130px">${SYCATS.map(([cn])=>`<option${cn==='Zdravila'?' selected':''}>${cn}</option>`).join('')}</select><button class="syc" data-syadd="${ms}" style="margin:0">+</button></div>
   <label for="syo">Opomba</label><input id="syo" data-ms="${ms}" value="${esc(r.n||'')}">
   <div class="row"><button class="go" data-sa="close">Končano</button></div>`)}
 function symRefresh(){try{renderSym();symWidget();renderBars()}catch(e){}}
@@ -1095,7 +1095,7 @@ document.addEventListener('click',e=>{
     daySheet(ms);symRefresh();return}
   const a=e.target.closest('[data-syadd]');
   if(a){const ms=+a.dataset.syadd,v=($('syn').value||'').trim().slice(0,40);if(!v)return;const all=symAll();
-    if(!all.includes(v))SYM.c.push(v);const k=dkey(ms),r=SYM.d[k]||(SYM.d[k]={t:[],n:''});if(!r.t.includes(v))r.t.push(v);saveSym();daySheet(ms);symRefresh();return}
+    if(!all.includes(v))SYM.c.push({n:v,c:($('syc')&&$('syc').value)||'Zdravila'});const k=dkey(ms),r=SYM.d[k]||(SYM.d[k]={t:[],n:''});if(!r.t.includes(v))r.t.push(v);saveSym();daySheet(ms);symRefresh();return}
   const w=e.target.closest('[data-syrow]');
   if(w){const n=w.dataset.syrow,r=symStats().rows.find(x=>x.n===n);if(!r)return;
     openSheet(`<h3>${esc(n)}</h3><div class="etb">${r.v.slice().sort((a,b)=>b.ms-a.ms).map(p=>`<div><span>${new Date(p.ms).toLocaleDateString('sl-SI',{day:'numeric',month:'numeric',year:'2-digit'})}</span><b>${sgn(p.pct)} %</b></div>`).join('')}</div><div class="row"><button class="go" data-sa="close">Zapri</button></div>`)}});
