@@ -223,7 +223,6 @@ body::after{display:none}
  </div>
  <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
- <div class="reprow"><button class="w" id="pumpw" style="text-align:left"></button><div class="cw"><span class="cc pf" id="fillc">–</span></div></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
@@ -534,7 +533,7 @@ function renderDay(){
   const btn=`<div class="dgb">${[3,6,12,24].map(h=>`<button data-dgh="${h}" class="${h===DGH?'on':''}">${h} h</button>`).join('')}</div>`;
   if(!an){$('dg').innerHTML=btn+dayGraph();const c=countEps(D.raw.E,Date.now()-DGH*36e5);$('dcirc').innerHTML=`<span class="cc hy">${c.lo}</span><span class="cc hr">${c.hi}</span>`;return}
   const ch=bolChips();
-  $('dg2').innerHTML=btn+`<div style="font-size:12px;opacity:.7;margin:-2px 0 6px">Vijolična: kar je Loop pričakoval 1 h prej · siva: dejansko · obarvano: razlika</div>`+expGraph()+(ch?`<div style="margin-top:8px;font-size:12px;opacity:.7">Označi bolus, ki ga nisi dobila (sum → zagotovo → nazaj). Pričakovana krivulja se preračuna.</div><div>${ch}</div>`:'');
+  $('dg2').innerHTML=btn+`<div style="font-size:12px;opacity:.7;margin:-2px 0 6px">Vijolična: kar je Loop pričakoval 1 h prej · siva: dejansko · obarvano: razlika</div>`+expGraph()+(ch?`<div style="margin-top:8px;text-align:right"><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`:'');
   const A=diffEps(),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
   $('an').innerHTML=`<h4>Odstopanja</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)} · ${a.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(a.mx))} mmol/l</b>${a.L.map(l=>`<p>${esc(l)}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`)}
 
@@ -554,17 +553,10 @@ function tddBar(i){
 /* ---------- report ---------- */
 function reportHtml(){
   if(!D)return'Ni podatkov. Odpri nastavitve (⚙︎) in dodaj žeton.';
-  const p=TODAY.pct,L=[];
+  const p=TODAY.pct;let t='Premalo podatkov.';
   if(p!=null){const wk=DAYS.filter(d=>!d.today&&d.pct!=null).map(d=>d.pct),avg=wk.length>=3?Math.round(wk.reduce((a,b)=>a+b,0)/wk.length):null;
-    L.push(`Danes si ${Math.abs(p)<5?'približno kot običajno':sgn(p)+' % bolj '+(p>0?'odporna':'občutljiva')}${avg!=null?` (povprečje preteklih dni: ${sgn(avg)} %)`:''}.`)}
-  else L.push('Za oceno občutljivosti je še premalo podatkov.');
-  if(TODAY.info&&(TODAY.info.xi>0||TODAY.info.xc>0))L.push(`Izločeno iz računa: ${f1(TODAY.info.xi)} E bolusa brez obroka pred hipoglikemijo in ${f1(TODAY.info.xc)} E hitrih ogljikovih hidratov za hipo.`);
-  if(D.fc&&D.fc.length&&adjG()!==1){const n=Math.min(...D.fc.slice(0,37)),a=Math.min(...adjFc().slice(0,37));if(Math.abs(n-a)/K>=.5)L.push(`Loop napoveduje najnižjo ${f1(n/K)} v 3 h, s tvojo današnjo ${p>0?'odpornostjo':'občutljivostjo'} približno ${f1(a/K)}.`)}
-  const A=anoms(),hi=A.filter(a=>a.type==='hi').length,lo=A.filter(a=>a.type==='lo').length;
-  L.push(`Visokih: ${hi}, nizkih: ${lo}.`);
-  A.slice(0,2).forEach(a=>L.push(`${fmtT(a.s)}: ${a.lines[0]}`));
-  if(SIG&&SIG.ca&&SIG.ca.c==='r')L.push('Zaznana možna napaka kanile: današnje odstopanje morda ni rezistenca.');
-  return tddBar(TODAY.info)+L.map(esc).join('<br>')}
+    t=`Danes ${sgn(p)} %${avg!=null?` · prej ${sgn(avg)} %`:''}`}
+  return tddBar(TODAY.info)+`<b>${esc(t)}</b>`}
 function bolHtml(){
   let h='';
   const st=mealStats();
@@ -747,7 +739,8 @@ function cannula(){
 
 function canWidget(){
   const el=$('canw');if(!el)return;const c=SIG.ca;
-  if(!c){el.innerHTML='<h4>Kanila / črpalka</h4><p>Ni podatkov.</p>';return}
+  const pumpRow=`<div style="display:flex;gap:10px;align-items:center;margin-top:12px"><div id="pumpw" style="flex:1;min-width:0;border:3px solid #2a2530;border-radius:20px;padding:10px 12px;cursor:pointer"></div><span class="cc pf" id="fillc" style="flex:none;cursor:pointer">–</span></div>`,top=`<div style="display:flex;justify-content:space-between;align-items:center"><h4 style="margin:0">Kanila / črpalka</h4><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`;
+  if(!c){el.innerHTML=top+'<p>Ni podatkov.</p>'+pumpRow;pumpWidget();return}
   {const bg=c.c==='r'?'#ff9ea0':c.c==='y'?'#ffe08a':'';if(bg){el.style.setProperty('background',bg,'important');el.style.setProperty('background-image','none','important')}else{el.style.removeProperty('background');el.style.removeProperty('background-image')}}
   const head=c.c==='r'?'Zaznana napaka':c.c==='y'?'Možna težava':c.c==='g'?'Vse deluje':'Učim se';
   let g='';
@@ -765,8 +758,22 @@ function canWidget(){
       const bs=D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>0&&!b.automatic&&ts(b)>=t0);
       let lastX=-99,up=0;for(const b of bs){const bx=x(ts(b)),fw=FL[ts(b)]||0;up=bx-lastX<34?up^1:0;lastX=bx;g+=`<line x1="${bx}" x2="${bx}" y1="${H-4}" y2="${H-22}" stroke="#2a2530" stroke-width="2.5"/><circle cx="${bx}" cy="${H-24}" r="5" fill="${fw===2?'#ff6b70':fw===1?'#ffc24d':'#8fd16f'}" stroke="#2a2530" stroke-width="2.5"/><text x="${bx+8}" y="${H-(up?34:20)}" font-size="11" font-weight="800" fill="#2a2530">${f1(b.insulin)} E</text>`}
       g+='</svg>'+(inf?'<div style="font-size:12px;opacity:.7;margin-top:2px">črna: dejansko · črtkana: pričakovano po tvojem običajnem odzivu</div>':'')}}
-  const now2=Date.now(),chips=(D&&D.raw?D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>=1&&now2-ts(b)<12*36e5&&now2-ts(b)>=0).sort((a,b)=>ts(b)-ts(a)).slice(0,8):[]).map(b=>{const t=ts(b),fw=FL[t]||0,bg=fw===2?'#ff6b70':fw===1?'#ffc24d':'#fff';return`<button data-fl="${t}" style="font:inherit;font-size:13px;font-weight:800;padding:6px 10px;margin:4px 6px 0 0;border:3px solid #2a2530;border-radius:999px;background:${bg};color:#2a2530">${new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'})} · ${f1(b.insulin)} E${fw===2?' · zagotovo':fw===1?' · sum':''}</button>`}).join('');
-  el.innerHTML=`<h4>Kanila / črpalka</h4><div style="font-size:22px;font-weight:900;margin:2px 0 4px">${head}</div><p>${esc(c.r[c.r.length>1?1:0])}</p>${g}${chips?`<div style="margin-top:8px;font-size:12px;opacity:.7">Tapni bolus, če ga nisi dobila: sum (šteje 50 %) → zagotovo (šteje 0 %) → nazaj.</div><div>${chips}</div>`:''}`}
+  el.innerHTML=top+`<div style="font-size:22px;font-weight:900;margin:6px 0 4px">${head}</div><p>${esc(c.r[c.r.length>1?1:0])}</p>${g}`+pumpRow;pumpWidget()}
+function flagBols(){const n=Date.now();return D&&D.raw?D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>=.5&&n-ts(b)<24*36e5&&n-ts(b)>=0).sort((a,b)=>ts(b)-ts(a)):[]}
+function flagSheet(sel){const bs=flagBols(),hm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),st=t=>FL[t]===2?'100 %':FL[t]===1?'50 %':'—';
+  if(!bs.length){openSheet(`<h3>Bolus, ki ga nisi dobila</h3><p>Ni bolusov v zadnjih 24 h.</p><div class="row"><button class="go" data-sa="close">Zapri</button></div>`);return}
+  const cur=sel&&bs.some(b=>ts(b)===sel)?sel:ts(bs[0]);
+  openSheet(`<h3>Bolus, ki ga nisi dobila</h3><select id="flsel" style="width:100%;font:inherit;font-size:17px;font-weight:700;padding:12px;border:3px solid #2a2530;border-radius:16px;background:#fff;margin-top:8px">${bs.map(b=>`<option value="${ts(b)}"${ts(b)===cur?' selected':''}>${hm(ts(b))} · ${f1(+b.insulin)} E${FL[ts(b)]?' · '+st(ts(b)):''}</option>`).join('')}</select>
+  <div class="row"><button class="go" id="flgo" data-flm="1" style="font-size:20px">${st(cur)==='—'?'Označi':st(cur)}</button></div><div class="row"><button data-sa="close">Zapri</button></div>`)}
+document.addEventListener('click',e=>{if(e.target.closest('#flm')){e.stopPropagation();flagSheet();return}
+  const g=e.target.closest('[data-flm]');if(g){e.stopPropagation();const sl=$('flsel');if(!sl)return;const t=+sl.value;flagCycle(t);flagSheet(t);return}},true);
+document.addEventListener('change',e=>{if(e.target.id==='flsel')flagSheet(+e.target.value)});
+function flagCycle(t){FL[t]=((FL[t]||0)+1)%3;if(!FL[t])delete FL[t];
+  const cut=Date.now()-60*864e5;for(const k in FL)if(+k<cut)delete FL[k];
+  try{localStorage.setItem(FLKEY,JSON.stringify(FL))}catch(x){}
+  if(D&&D.raw&&!D.demo){const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E)}
+  delete DC[dkey(t)];try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
+  refresh();if(!(D&&D.demo))fillDays()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fl]');if(!b)return;e.stopPropagation();
   const t=+b.dataset.fl;FL[t]=((FL[t]||0)+1)%3;if(!FL[t])delete FL[t];
   const cut=Date.now()-60*864e5;for(const k in FL)if(+k<cut)delete FL[k];
@@ -774,7 +781,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fl]');if(!
   if(D&&D.raw&&!D.demo){const t1=Date.now();D.tl=buildTL(D.raw.tr,PROF,Math.floor((t1-26*36e5)/3e5)*3e5,t1,D.raw.E)}
   delete DC[dkey(t)];try{localStorage.setItem(DKEY,JSON.stringify(DC))}catch(x){}
   refresh();if(!(D&&D.demo))fillDays()},true);
-document.addEventListener('click',e=>{if(e.target.closest('[data-fl]'))return;const w=e.target.closest('#canw');if(w&&SIG.ca)openSheet(`<h3>Kanila / črpalka: ${{g:'v redu',y:'možna težava',r:'zaznana napaka',n:'se učim'}[SIG.ca.c]}</h3>${SIG.ca.r.map(t=>`<p>${esc(t)}</p>`).join('')}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-fl],#pumpw,#fillc,#flm'))return;const w=e.target.closest('#canw');if(w&&SIG.ca)openSheet(`<h3>Kanila / črpalka: ${{g:'v redu',y:'možna težava',r:'zaznana napaka',n:'se učim'}[SIG.ca.c]}</h3>${SIG.ca.r.map(t=>`<p>${esc(t)}</p>`).join('')}<div class="row"><button class="go" data-sa="close">Zapri</button></div>`)});
 
 
 /* ---------- pričakovano proti dejanskemu ---------- */
@@ -857,7 +864,7 @@ function pumpWidget(){
   const bg=p.ok==null?'':p.ok?'#a8e6a1':'#ff9ea0';
   if(bg){el.style.setProperty('background',bg,'important');el.style.setProperty('background-image','none','important')}else{el.style.removeProperty('background');el.style.removeProperty('background-image')}
   const num=(v,l)=>`<div style="flex:1;min-width:0"><div style="font-size:${String(v).length>5?20:26}px;font-weight:900;line-height:1.1">${v}</div><div style="font-size:11px;opacity:.7;margin-top:2px">${l}</div></div>`;
-  el.innerHTML=`<h4>Črpalka</h4><div style="display:flex;gap:8px;margin-top:6px">${num(p.u==null?'–':Math.round(p.u)+' E','v črpalki')}${num(p.deadline?hr(p.deadline):'–','menjava do')}${num(p.graceEnd?hr(p.graceEnd):'–','konec roka')}</div>`;
+  el.innerHTML=`<div style="display:flex;gap:8px">${num(p.u==null?'–':Math.round(p.u)+' E','v črpalki')}${num(p.deadline?hr(p.deadline):'–','menjava do')}${num(p.graceEnd?hr(p.graceEnd):'–','konec roka')}</div>`;
   fc.textContent=p.fill==null?'–':p.fill;fc.title='Predlog polnjenja (E)'}
 document.addEventListener('click',e=>{
   const mg=e.target.closest('.mkg');
