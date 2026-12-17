@@ -1260,6 +1260,19 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-acadd],[da
   else{const sv=$('acS').value,ev=$('acE').value;if(!sv||!ev)return;const d0=dayStart(l.t),mk=v=>{const[h,m]=v.split(':').map(Number);return d0+(h*60+m)*6e4};
     let s0=mk(sv),e0=mk(ev);if(s0<l.t-3*36e5)s0+=864e5;if(e0<=s0)e0+=864e5;l.acts.push({k:$('acK').value,s:s0,e:e0});l.acts.sort((x,y)=>x.s-y.s)}
   saveF();entrySheet(id);if(SCR==='food')renderFolder()});
+const BROLE={m:'Obrok',c:'Korekcija',x:'Ne spada'};
+function bolSheet(id){const fo=curF(),l=fo&&fo.logs.find(x=>x.id===id);if(!l||!D||!D.raw)return;
+  const hm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),cand=bolCand(l.t,evEnd(l.t),l.roles);
+  openSheet(`<h3>Bolusi za ta obrok</h3><p>Obrok ob ${hm(l.t)}. Tapni, da spremeniš vlogo bolusa.</p>${cand.length?`<div class="etb">${cand.map(c=>`<div><span>${hm(c.t)} · ${f1(c.u)} E</span><b><button class="syc" data-bro="${c.t}" style="margin:0;${c.role==='m'?'background:#ff9a52':c.role==='c'?'background:#ffd75e':''}">${BROLE[c.role]}</button></b></div>`).join('')}</div>`:'<p>Ni bolusov v okolici obroka.</p>'}
+  <div class="row"><button class="go" data-brdone="${id}">Končano</button></div>`);
+  $('sheet').dataset.entry=id}
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-bro-open]');if(o){bolSheet(o.dataset.broOpen);return}
+  const dn=e.target.closest('[data-brdone]');if(dn){const id=dn.dataset.brdone;entrySheet(id);if(SCR==='food')renderFolder();return}
+  const b=e.target.closest('[data-bro]');if(!b)return;
+  const id=$('sheet').dataset.entry,fo=curF(),l=fo&&fo.logs.find(x=>x.id===id);if(!l)return;
+  const T=+b.dataset.bro,c=bolCand(l.t,evEnd(l.t),l.roles).find(x=>x.t===T);if(!c)return;
+  l.roles=l.roles||{};l.roles[T]={m:'c',c:'x',x:'m'}[c.role];syncLog(l);saveF();bolSheet(id)});
 function renderFolder(){
   const f=curF();if(!f){NAV=['home','foods'];show('foods');return}
   try{let ch=false;for(const l of f.logs)if(syncLog(l))ch=true;if(ch)saveF()}catch(e){}
@@ -1297,19 +1310,22 @@ function evEnd(t){
       const ib=iobAt(e.mills+30*6e4);
       if(w.length>=5&&!(ib!=null&&ib>=1)&&w.every(y=>y.sgv/K<=10&&y.sgv/K>=3.9)&&Math.abs(w[w.length-1].sgv-w[0].sgv)/K<=1){end=Math.min(end,e.mills+30*6e4);break}}}
   return end}
-function mealInfo(t){
-  const tr=D.raw.tr,bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-20*6e4&&ts(x)<=t+20*6e4).sort((a,b)=>ts(a)-ts(b));
+function bolCand(t,end,roles){const rl=roles||{};
+  return D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-120*6e4&&ts(x)<=Math.max(end,t+4*36e5)).sort((a,b)=>ts(a)-ts(b))
+   .map(x=>{const T=ts(x),d=T<t-20*6e4?'x':T<=t+20*6e4?'m':'c';return{x,t:T,u:+x.insulin,def:d,role:rl[T]||d}})}
+function mealInfo(t,roles){
+  const tr=D.raw.tr,end0=evEnd(t),cand=bolCand(t,end0,roles),bs=cand.filter(c=>c.role==='m').map(c=>c.x);
   const t0=bs.length?Math.min(t,ts(bs[0])):t;
   const dsb=(D.raw.ds||[]).filter(d=>d.loop&&d.loop.iob&&d.loop.iob.iob!=null&&Date.parse(d.created_at)<=t0-2*6e4&&Date.parse(d.created_at)>=t0-25*6e4).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-  const end=evEnd(t),set=new Set(bs);
-  const ins=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&!set.has(x)&&ts(x)>t&&ts(x)<=end).map(x=>({t:ts(x),u:+x.insulin}));
+  const end=end0;
+  const ins=cand.filter(c=>c.role==='c').map(c=>({t:c.t,u:c.u}));
   const comp=tr.filter(x=>x.carbs>=5&&ts(x)!==t&&Math.abs(ts(x)-t)<=20*6e4).map(x=>({t:ts(x),g:Math.round(x.carbs),fast:/lolli|fast|hitr|sugar|sladk/i.test(x.foodType||'')||(x.absorptionTime!=null&&x.absorptionTime<=1.5)}));
   const resc=tr.filter(x=>x.carbs>0&&ts(x)>t+20*6e4&&ts(x)<=end&&isRescue(ts(x),x.carbs,D.raw.E,tr)).map(x=>({t:ts(x),g:Math.round(x.carbs)}));
   return{comp,bols:bs.map(x=>({t:ts(x),u:+x.insulin})),bolus:bs.reduce((s,x)=>s+x.insulin,0),off:bs.length?Math.round((ts(bs[0])-t)/6e4):null,iob:dsb?+(+dsb.loop.iob.iob).toFixed(2):null,ins,resc,end}}
 function syncLog(l){
   if(!D||!D.raw||l.t<Date.now()-23*36e5)return false;
   const x=D.raw.tr.find(y=>y.carbs>0&&Math.abs(ts(y)-l.t)<120000);if(!x)return false;
-  const mi=mealInfo(l.t);l.bolus=mi.bolus;l.off=mi.off;l.iob=mi.iob;l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end};
+  const mi=mealInfo(l.t,l.roles);l.bolus=mi.bolus;l.off=mi.off;l.iob=mi.iob;l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end};
   {const r=isRescue(l.t,x.carbs,D.raw.E,D.raw.tr);if(l.rescue&&!r&&l.excl)l.excl=false;l.rescue=r;if(r)l.excl=true}
   return true}
 function overCorr(l){const ev=l.ev;return !!(ev&&ev.ins&&ev.ins.length&&ev.resc&&ev.resc.length)}
@@ -1351,7 +1367,7 @@ function nlSave(){
 function ev0Span(l,O){const e=l.ev&&l.ev.end;return e&&e-O>240*6e4?Math.min(480,Math.ceil((e-O)/36e5)*60):240}
 function entrySheet(id){
   const f=curF(),l=f&&f.logs.find(x=>x.id===id);if(!l)return;const m=metrics(l);
-  try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t);l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end};if(l.iob==null)l.iob=mi.iob;saveF()}}catch(e){}
+  try{if(D&&D.raw&&l.t>Date.now()-23*36e5&&!l.rescue){const mi=mealInfo(l.t,l.roles);l.bolus=mi.bolus;l.off=mi.off;l.ev={iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end};if(l.iob==null||l.roles)l.iob=mi.iob;saveF()}}catch(e){}
   const O=originOf(l);CHS=ev0Span(l,O);CHB=(l.acts||[]).map(a=>({k:a.k,a:(a.s-O)/6e4,b:(a.e-O)/6e4}));const cv=curveFrom(O),p=cv||resample(l),fm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'}),ev=l.ev,o=l.off;
   const cmp=(ev&&ev.comp)||[];
   const rows=[['Obrok',`${l.qty?esc(l.qty)+' živila · ':''}${l.carbs?Math.round(l.carbs)+' g OH':'—'}${cmp.length?'<br><span style="font-size:13px;font-weight:700;opacity:.7">'+cmp.map(x=>'+ '+x.g+' g '+(x.fast?'hitri OH':'OH')+' ('+fm(x.t)+')').join(', ')+' · skupaj '+Math.round(tc(l))+' g</span>':''}`]];
@@ -1379,6 +1395,7 @@ function entrySheet(id){
   const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div><div><span>Rezultat</span><b>${rg?(lowEp?'hipa':'padec')+' · '+rg+' g':lowEp?'hipa':csum?'dvig':ev?'v redu':'—'}</b></div></div>`;
   openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${ovr}${p?chartSVG([p],marksOf(l,O)):'<p>Krivulja še nastaja.</p>'}
   <div class="etb">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+  ${D&&D.raw&&!l.rescue&&l.t>Date.now()-23*36e5?`<div class="row"><button data-bro-open="${l.id}">Uredi boluse</button></div>`:''}
   <label>Aktivnost</label>${(l.acts||[]).length?`<div class="etb">${l.acts.map((a,i)=>`<div><span>${esc(a.k)}</span><b>${fm(a.s)}–${fm(a.e)} <button data-acdel="${i}" aria-label="Odstrani" style="font:inherit;font-weight:900;border:3px solid #2a2530;border-radius:50%;width:30px;height:30px;background:#fff;padding:0;margin-left:6px">×</button></b></div>`).join('')}</div>`:''}
   <div style="display:flex;gap:6px;align-items:center"><select id="acK" style="font:inherit;font-size:15px;font-weight:700;padding:8px;border:3px solid #2a2530;border-radius:14px;background:#fff"><option>Hoja</option><option>Tek</option><option>Telovadba</option></select><input type="time" id="acS" value="${new Date(l.t).toTimeString().slice(0,5)}" style="flex:1;min-width:0"><input type="time" id="acE" value="${new Date(l.t+20*6e4).toTimeString().slice(0,5)}" style="flex:1;min-width:0"><button class="syc" data-acadd="1" style="margin:0">+</button></div>
   <label>Kontekst</label>${cxHtml(l.ctx)}
