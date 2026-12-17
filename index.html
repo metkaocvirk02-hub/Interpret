@@ -299,7 +299,8 @@ function prep(en,ds,tr,site){
 function isRescue(t,c,E,tr){
   if(tr&&tr.some(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>=.5&&ts(x)>=t-20*6e4&&ts(x)<=t+20*6e4))return false; // korekcija: do 30 g ogljikovih hidratov, ko glukoza pada ali je že nizka
   if(!E||!E.length||!(c<=30))return false;const g=gAt(E,t);if(g==null)return false;const gp=gAt(E,t-20*6e4);
-  return g<=4.4*K||(g<=6.5*K&&gp!=null&&(g-gp)/K<=-.5)}
+  let io=null;try{io=iobAt(t)}catch(e){}
+  return g<=4.4*K||(g<=6.5*K&&gp!=null&&(g-gp)/K<=-.3)||(io!=null&&io>=1.5&&g<=6.2*K&&(gp==null||g<=gp))||(io!=null&&io>=1&&g<=5.5*K&&gp!=null&&g<gp)}
 function gAt(E,ms){let lo=0,hi=E.length-1;while(lo<hi){const m=(lo+hi)>>1;if(E[m].mills<ms)lo=m+1;else hi=m}let b=null,bd=1e9;for(const i of[lo-1,lo]){const e=E[i];if(e){const d=Math.abs(e.mills-ms);if(d<bd){bd=d;b=e}}}return b&&bd<=150000?b.sgv:null}
 const sens=(d,w)=>sensRange(d,Date.now()-w*36e5,Infinity);
 function sensRange(d,from,to){
