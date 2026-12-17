@@ -1084,18 +1084,23 @@ function marksOf(l,O){O=O||l.t;const r=x=>Math.round((x-O)/6e4),fm=t=>new Date(t
   if(ev&&ev.bols&&ev.bols.length)ev.bols.forEach(b=>m.push({m:r(b.t),k:'bolus',l:'bolus '+f1(b.u)+' E · '+fm(b.t)}));else if(l.bolus&&l.off!=null)m.push({m:r(l.t+l.off*6e4),k:'bolus',l:'bolus '+f1(l.bolus)+' E · '+fm(l.t+l.off*6e4)});
   if(ev){(ev.ins||[]).forEach(x=>m.push({m:r(x.t),k:'corr',l:'korekcija '+f1(x.u)+' E · '+fm(x.t)}));(ev.resc||[]).forEach(x=>m.push({m:r(x.t),k:'resc',l:x.g+' g OH · '+fm(x.t)}))}
   return m.sort((a,b)=>a.m-b.m)}
-function mkSvg(marks){const W=320,L=26,R=8,T=8,y=T+11;let o='';
-  marks.forEach((mk,i)=>{let x=L+Math.max(0,Math.min(CHS,mk.m))/CHS*(W-L-R);
+function mkSvg(marks,p){const W=320,H=190,L=26,R=8,T=8,B=22,yv=v=>T+(1-(Math.max(2,Math.min(18,v))-2)/16)*(H-T-B);
+  const gAtM=m=>{if(!p||!p.length)return 7;let a=p[0];for(const q of p){if(q[0]<=m)a=q;else{const d=(q[0]-a[0])||1;return a[1]+(q[1]-a[1])*(m-a[0])/d}}return a[1]};
+  let o='',prev=-99,prevK='';
+  marks.forEach(mk=>{let x=L+Math.max(0,Math.min(CHS,mk.m))/CHS*(W-L-R);
+    const cy=yv(gAtM(mk.m));
     if(mk.k==='bolus'&&marks.some(z=>z.k==='meal'&&Math.abs(z.m-mk.m)<=2))x-=11;
-    let sh='';
+    if(x-prev<11&&mk.k===prevK)x=prev+12;prev=x;prevK=mk.k;
+    let y=cy,sh='';
+    if(mk.k==='corr')y=cy-8;else if(mk.k==='resc')y=cy+8;
     if(mk.k==='meal')sh=`<circle cx="${x}" cy="${y}" r="6.5" fill="#9b86f2" stroke="#2a2530" stroke-width="1.6"/>`;
     else if(mk.k==='bolus')sh=`<polygon points="${x-5},${y-6.5} ${x-5},${y+6.5} ${x+7},${y}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
     else if(mk.k==='corr')sh=`<polygon points="${x-6.5},${y-5} ${x+6.5},${y-5} ${x},${y+7}" fill="#ff9a52" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
     else sh=`<polygon points="${x-6.5},${y+5} ${x+6.5},${y+5} ${x},${y-7}" fill="#9b86f2" stroke="#2a2530" stroke-width="1.6" stroke-linejoin="round"/>`;
-    const tx=Math.max(70,Math.min(W-70,x));
-    o+=`<g class="mkg" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="13" fill="transparent"/>${sh}<text class="mkl" x="${tx}" y="${y+27}" font-size="11" font-weight="800" text-anchor="middle" fill="#2a2530" stroke="#fff" stroke-width="3.5" paint-order="stroke" style="display:none;pointer-events:none">${mk.l}</text></g>`});
+    const tx=Math.max(72,Math.min(W-72,x)),ly=y<T+50?y+26:y-14;
+    o+=`<g class="mkg" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="13" fill="transparent"/>${sh}<text class="mkl" x="${tx}" y="${ly}" font-size="11" font-weight="800" text-anchor="middle" fill="#2a2530" stroke="#fff" stroke-width="3.5" paint-order="stroke" style="display:none;pointer-events:none">${mk.l}</text></g>`});
   return o}
-function chartSVG(arrs,marks){const r=chartSVG0(arrs);return marks&&marks.length?r.replace(/<\/svg>$/,mkSvg(marks)+'</svg>'):r}
+function chartSVG(arrs,marks){const r=chartSVG0(arrs);return marks&&marks.length?r.replace(/<\/svg>$/,mkSvg(marks,arrs[0])+'</svg>'):r}
 function chartSVG0(arrs){
   const W=320,H=190,L=26,R=8,T=8,B=22,x=t=>L+t/CHS*(W-L-R),y=v=>T+(1-(Math.max(2,Math.min(18,v))-2)/16)*(H-T-B);
   const path=a=>'M'+a.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L');
@@ -1184,13 +1189,15 @@ function createSheet(name){
   openSheet(`<h3>Nova mapa</h3><label for="cn">Ime živila</label><input id="cn" value="${esc(name||'')}" placeholder="npr. Rženi kruh"><label for="ca">Drugi zapisi (ločeni z vejico)</label><input id="ca" placeholder="npr. rzeni kruh, rye bread"><small>Iskanje ne loči č, š, ž in velikih črk. Z vzdevki ga najdeš pod vsakim zapisom.</small><div class="row"><button data-sa="close">Prekliči</button><button class="go" data-sa="csave">Ustvari</button></div>`)}
 const findFolder=n=>{const k=norm(n);return FD.folders.find(f=>norm(f.name)===k||(f.aliases||[]).some(a=>norm(a)===k))};
 let NL=null;
+function iobAt(T){let b=null,bd=1e9;for(const d of (D.raw.ds||[])){if(!(d.loop&&d.loop.iob&&d.loop.iob.iob!=null))continue;const dd=Math.abs(Date.parse(d.created_at)-T);if(dd<bd){bd=dd;b=+d.loop.iob.iob}}return bd<=12*6e4?b:null}
 function evEnd(t){
   const E=D.raw.E,now=Date.now(),bsum=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>0&&Math.abs(ts(x)-t)<=20*6e4).reduce((a,x)=>a+x.insulin,0),cap=Math.min(now,t+(bsum>=5?6:4)*36e5);
   const nx=D.raw.tr.filter(x=>x.carbs>0&&ts(x)>t+20*6e4&&ts(x)<cap&&!isRescue(ts(x),x.carbs,E,D.raw.tr)).map(ts).sort((a,b)=>a-b)[0];
   let end=nx||cap,out=false;
   for(const e of E){if(e.mills<t||e.mills>end)continue;const g=e.sgv/K;if(g>10)out=true;
     if(out&&e.mills>=t+90*6e4&&g<=10&&g>=3.9){const w=E.filter(y=>y.mills>=e.mills&&y.mills<=e.mills+30*6e4);
-      if(w.length>=5&&w.every(y=>y.sgv/K<=10&&y.sgv/K>=3.9)&&Math.abs(w[w.length-1].sgv-w[0].sgv)/K<=1){end=Math.min(end,e.mills+30*6e4);break}}}
+      const ib=iobAt(e.mills+30*6e4);
+      if(w.length>=5&&!(ib!=null&&ib>=1)&&w.every(y=>y.sgv/K<=10&&y.sgv/K>=3.9)&&Math.abs(w[w.length-1].sgv-w[0].sgv)/K<=1){end=Math.min(end,e.mills+30*6e4);break}}}
   return end}
 function mealInfo(t){
   const tr=D.raw.tr,bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&x.insulin>0&&!x.automatic&&ts(x)>=t-20*6e4&&ts(x)<=t+20*6e4).sort((a,b)=>ts(a)-ts(b));
@@ -1260,6 +1267,7 @@ function entrySheet(id){
     if(ev&&ev.ins&&ev.ins.length)rows.push(['Korekcije',ev.ins.slice().sort((a,b)=>a.t-b.t).map(x=>`+${f1(x.u)} E (${fm(x.t)})`).join('<br>')]);
     if(ev){let res;
       if(ev.resc&&ev.resc.length){const lo=D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null;res=`${lo!=null&&lo<3.9*K?'hipa':'padec'} → korekcija ${ev.resc.reduce((a,x)=>a+x.g,0)} g OH (${ev.resc.slice().sort((a,b)=>a.t-b.t).map(x=>fm(x.t)).join(', ')})`}
+      else if(D&&D.raw&&minG(D.raw.E,l.t,ev.end||l.t+4*36e5)<3.9*K)res=`hipa (najnižje ${f1(minG(D.raw.E,l.t,ev.end||l.t+4*36e5)/K)} mmol/l)`;
       else if(ev.ins&&ev.ins.length)res='dvig → korekcija z inzulinom';
       else res='v redu, brez korekcij';
       rows.push(['Rezultat',res]);
@@ -1269,7 +1277,8 @@ function entrySheet(id){
   if(m&&m.low)rows.push(['Hipoglikemija','pod 3,9 mmol/l']);
   if(l.sens!=null)rows.push(['Občutljivost dneva',`${sgn(l.sens)} %`]);
   const bsum=ev&&ev.bols&&ev.bols.length?ev.bols.reduce((a,x)=>a+x.u,0):l.bolus,csum=ev&&ev.ins?ev.ins.reduce((a,x)=>a+x.u,0):0,rg=ev&&ev.resc?ev.resc.reduce((a,x)=>a+x.g,0):0;
-  const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div><div><span>Rezultat</span><b>${rg?(ev.resc.length&&D&&D.raw&&minG(D.raw.E,l.t,ev.end||l.t+4*36e5)<3.9*K?'hipa':'padec')+' · '+rg+' g':csum?'dvig':ev?'v redu':'—'}</b></div></div>`;
+  const mn=ev&&D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null,lowEp=mn!=null&&mn<3.9*K;
+  const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div><div><span>Rezultat</span><b>${rg?(lowEp?'hipa':'padec')+' · '+rg+' g':lowEp?'hipa':csum?'dvig':ev?'v redu':'—'}</b></div></div>`;
   openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${ovr}${p?chartSVG([p],marksOf(l,O)):'<p>Krivulja še nastaja.</p>'}
   <div class="etb">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
   <label>Kontekst</label>${cxHtml(l.ctx)}
