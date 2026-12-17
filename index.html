@@ -1396,6 +1396,7 @@ function entrySheet(id){
     if(ev&&ev.iob!=null)rows.push(['IOB',`${f1(ev.iob)} E`]);
     if(ev){const ei=effIcr(l);rows.push(['ICR',ei!=null?`1:${fI(ei)}`:isDone(l)?'—':'analiza še poteka']);
       if(overCorr(l)){const tu=ev.ins.reduce((a,x)=>a+x.u,0);rows.push(['Ocena',`prevelik padec po korekciji (${f1(tu)} E): manjši bolus, prej`])}}}
+  if(/dbg/.test(location.search)&&D&&D.raw){try{const E=D.raw.E;rows.push(['Dbg',D.raw.tr.filter(x=>ts(x)>l.t+20*6e4&&(x.carbs>0||x.insulin>0)).map(x=>{const T=ts(x),g=gAt(E,T),gp=gAt(E,T-20*6e4),io=iobAt(T);return fm(T)+' '+(x.eventType||'').slice(0,8)+' c'+(x.carbs||0)+' i'+(x.insulin||0)+(x.automatic?' A':'')+' g'+(g==null?'-':(g/K).toFixed(1))+' gp'+(gp==null?'-':(gp/K).toFixed(1))+' io'+(io==null?'-':io.toFixed(1))+' R'+(isRescue(T,x.carbs||0,E,D.raw.tr)?1:0)}).join('<br>')+'<br>end '+(ev&&ev.end?fm(ev.end):'-')])}catch(e){rows.push(['Dbg',String(e)])}}
   const bsum=ev&&ev.bols&&ev.bols.length?ev.bols.reduce((a,x)=>a+x.u,0):l.bolus,csum=ev&&ev.ins?ev.ins.reduce((a,x)=>a+x.u,0):0,rg=ev&&ev.resc?ev.resc.reduce((a,x)=>a+x.g,0):0;
   const mn=ev&&D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null,lowEp=mn!=null&&mn<3.9*K;
   const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div><div><span>Rezultat</span><b>${rg?(lowEp?'hipa':'padec')+' · '+rg+' g':lowEp?'hipa':csum?'dvig':ev?'v redu':'—'}</b></div></div>`;
