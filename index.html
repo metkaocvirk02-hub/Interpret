@@ -75,6 +75,9 @@ button{border:0;background:none;cursor:pointer;padding:0}
 .o.n{background:radial-gradient(circle at 34% 28%,#faf7ee 0%,#e2ded2 50%,#c4bfb0 100%)}
 @keyframes pu{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 #pw{padding:14px 14px 8px}
+#bub{display:flex;gap:8px;justify-content:space-between}
+#bub .cc{width:58px;height:58px;font-size:20px;flex:none}
+#bub .cc small{font-size:9px;margin-top:2px}
 #pbig{font-size:46px;font-weight:700;letter-spacing:-1.5px;line-height:1}
 #plab{font-size:13px;opacity:.65;margin:5px 0 4px}
 #mini svg{display:block;width:100%;height:auto}
@@ -220,7 +223,7 @@ body::after{display:none}
    <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
    <button class="w sem" data-k="ca"><div class="o n" id="o-ca"></div>kanila</button>
   </div>
-  <button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button>
+  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div><div id="mini"></div></button><div id="bub"></div></div>
  </div>
  <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
@@ -944,12 +947,17 @@ function phaseStats(P){
   return parts.length?parts.join(' · '):'Faz ni mogoče oceniti: cikli so prekratki ali predolgi.'}
 
 /* ---------- domov ---------- */
+const ARW={DoubleUp:'⇈',SingleUp:'↑',FortyFiveUp:'↗',Flat:'→',FortyFiveDown:'↘',SingleDown:'↓',DoubleDown:'⇊'};
+function bubbles(){const el=$('bub');if(!el)return;if(!D||!D.raw||!D.raw.E||!D.raw.E.length){el.innerHTML='';return}
+  const l=D.raw.E[D.raw.E.length-1],g=l.sgv/K,col=g<3.9?'#ff9aa0':g>10?'#ffd75e':'#96e08e',ar=ARW[l.direction]||'';
+  el.innerHTML=`<span class="cc" style="background:${col}">${f1(g)}<small>mmol/l</small></span><span class="cc" style="background:#fff;font-size:30px">${ar||'–'}</span><span class="cc pf">${D.iob!=null?f1(+D.iob):'–'}<small>IOB</small></span>`}
 function drawHome(){
   drawWeek();
   $('demob').style.display=D&&D.demo?'block':'none';
   if(D){const r=D.demo?D.demo.today:(D.tl?tlPct(D.tl,Date.now()-24*36e5,Date.now(),6):{pct:null,n:0});TODAY.pct=r.pct;TODAY.n=r.n;TODAY.info=tlInfo(r);
     SIG=signals();for(const k of['ex','sl','me','ca'])$('o-'+k).className='o '+SIG[k].c;
     $('mini').innerHTML=miniSVG()}
+  try{bubbles()}catch(e){}
   buildDays();const p=TODAY.pct;
   $('pbig').textContent=p==null?'—':sgn(p)+' %';
   $('plab').textContent=p==null?(D?'premalo podatkov':'ni podatkov'):Math.abs(p)<5?'kot pričakovano':(p>0?'odpornost':'občutljivost')+' · 24 h';
