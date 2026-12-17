@@ -948,9 +948,13 @@ function phaseStats(P){
 
 /* ---------- domov ---------- */
 const ARW={DoubleUp:'⇈',SingleUp:'↑',FortyFiveUp:'↗',Flat:'→',FortyFiveDown:'↘',SingleDown:'↓',DoubleDown:'⇊'};
+const ARA={DoubleUp:-90,SingleUp:-90,FortyFiveUp:-45,Flat:0,FortyFiveDown:45,SingleDown:90,DoubleDown:90};
+function arwSvg(d){if(!(d in ARA))return'–';const dbl=/Double/.test(d),a=ARA[d];
+  const head=x=>`<polygon points="${x-3},11 ${x+10},20 ${x-3},29" fill="#2a2530" stroke="#2a2530" stroke-width="3.2" stroke-linejoin="round"/>`;
+  return`<svg viewBox="0 0 40 40" width="36" height="36"><g transform="rotate(${a} 20 20)">${dbl?`<line x1="5" y1="20" x2="11" y2="20" stroke="#2a2530" stroke-width="4.5" stroke-linecap="round"/>${head(10)}${head(22)}`:`<line x1="9" y1="20" x2="20" y2="20" stroke="#2a2530" stroke-width="4.5" stroke-linecap="round"/>${head(19)}`}</g></svg>`}
 function bubbles(){const el=$('bub');if(!el)return;if(!D||!D.raw||!D.raw.E||!D.raw.E.length){el.innerHTML='';return}
   const l=D.raw.E[D.raw.E.length-1],g=l.sgv/K,col=g<3.9?'#ff9aa0':g>10?'#ffd75e':'#96e08e',ar=ARW[l.direction]||'';
-  el.innerHTML=`<span class="cc" style="background:${col}">${f1(g)}<small>mmol/l</small></span><span class="cc" style="background:#fff;font-size:30px">${ar||'–'}</span><span class="cc pf">${D.iob!=null?f1(+D.iob):'–'}<small>IOB</small></span>`}
+  el.innerHTML=`<span class="cc" style="background:${col}">${f1(g)}<small>mmol/l</small></span><span class="cc" style="background:#fff">${arwSvg(l.direction)}</span><span class="cc pf">${D.iob!=null?f1(+D.iob):'–'}<small>IOB</small></span>`}
 function drawHome(){
   drawWeek();
   $('demob').style.display=D&&D.demo?'block':'none';
