@@ -175,6 +175,7 @@ body::after{display:none}
 .ovw div:first-child{border-left:0}
 .ovw span{font-size:11px;font-weight:700;opacity:.7}
 .ovw b{font-size:15px;font-weight:900}
+.syc{font:inherit;font-weight:800;font-size:15px;padding:9px 14px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;margin:0 6px 8px 0}
 .etb{margin:12px 0 6px;border:var(--ol);border-radius:22px;background:#ffd9bd;overflow:hidden}
 .etb div{display:flex;justify-content:space-between;gap:14px;padding:11px 16px;border-top:3px solid #2a2530;align-items:baseline}
 .etb div:first-child{border-top:0}
@@ -225,6 +226,7 @@ body::after{display:none}
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
+ <button class="w wide" id="symw" data-go="sym" style="text-align:left"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -234,6 +236,12 @@ body::after{display:none}
  <div class="w gbox" id="cy2"></div>
  <div class="dgb" style="margin:0 0 12px"><button data-cyc="edit">Koledar</button><button data-cyc="text">Besedilo</button><button data-cyc="load">Zgodovina</button></div>
  <div id="cyst" style="text-align:center;opacity:.7;font-size:13px;margin-bottom:20px"></div>
+</main>
+
+<main id="s-sym" class="scr">
+ <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Simptomi</div><span style="width:46px;flex:none"></span></div>
+ <div class="w gbox" id="sy1"></div>
+ <div class="w gbox" id="sy2" style="margin-bottom:24px"></div>
 </main>
 
 <main id="s-day" class="scr">
@@ -395,7 +403,7 @@ function renderBars(){
   const sc=$('bars');
   sc.innerHTML=`<div class="bin" style="height:${H}px;width:${Wd}px;padding:0"><div style="position:absolute;left:0;top:0;width:${Wd}px;height:${ch}px">${bg}</div>${svg}<div style="position:sticky;left:0;width:0;height:${ch}px;z-index:2">${lab}</div><div style="width:${PAD}px;flex:none"></div>${cols}</div>`;
   if(!SCROLLED){sc.scrollLeft=sc.scrollWidth;SCROLLED=true}
-  const mw=$('monthw');if(mw)mw.innerHTML=monthHtml()}
+  const mw=$('monthw');if(mw)mw.innerHTML=monthHtml();try{symWidget()}catch(e){}}
 
 function monthHtml(){
   const v=DAYS.filter(d=>d.pct!=null);
@@ -1029,10 +1037,69 @@ async function loadWeek(){
 /* ---------- navigacija ---------- */
 function show(n){SCR=n;document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+n));
   $('fab').style.display=n==='food'?'block':'none';
-  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();
+  if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();else if(n==='sym')renderSym();
   const el=$('s-'+n);if(el)el.scrollTop=0}
 const go=n=>{NAV.push(n);show(n)};
 const back=()=>{if(NAV.length>1)NAV.pop();show(NAV[NAV.length-1])};
+
+
+/* =============== Simptomi =============== */
+const SYKEY='interpret-sym';let SYM={d:{},c:[]},SYCAL=null;
+try{const x=JSON.parse(localStorage.getItem(SYKEY)||'null');if(x&&x.d)SYM=x;if(!SYM.c)SYM.c=[]}catch(e){}
+const dni=n=>n+(n%100===1?' dan':n%100===2?' dneva':n%100===3||n%100===4?' dni':' dni');
+const saveSym=()=>{try{localStorage.setItem(SYKEY,JSON.stringify(SYM))}catch(e){toast('Shranjevanje v telefon ni uspelo')}};
+const SYS=['Krvavanje','Slabo spanje','Migrena','Izcedek','Telovadba','Bolezen','Stres'],SYM_MED=['Daleron 1000 mg'];
+const symAll=()=>[...SYS,...SYM_MED,...SYM.c.filter(x=>!SYS.includes(x)&&!SYM_MED.includes(x))];
+const SYCOL=['#ff8f9c','#9c8bdc','#ff9a52','#6fc4e0','#8fd16f','#ffd75e','#c9a27a','#7f8fa6','#e58fd9','#5fc9a8'];
+const symCol=n=>SYCOL[Math.max(0,symAll().indexOf(n))%SYCOL.length];
+function dayTags(ms){const r=SYM.d[dkey(ms)],t=r?r.t.slice():[];if(isPer(ms)&&!t.includes('Krvavanje'))t.unshift('Krvavanje');return t}
+function symStats(){const P=allPct(),rows={},base=[];
+  for(const p of P){const t=dayTags(p.ms);if(!t.length)base.push(p.pct);t.forEach(n=>(rows[n]=rows[n]||[]).push(p))}
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+  return{base:avg(base),nb:base.length,rows:Object.keys(rows).map(n=>({n,v:rows[n],m:avg(rows[n].map(x=>x.pct))})).sort((a,b)=>b.v.length-a.v.length)}}
+function symWidget(){const el=$('symw');if(!el)return;const t=dayTags(dayStart(Date.now())),st=symStats();
+  const top=st.base==null?null:st.rows.filter(r=>r.v.length>=3).map(r=>({n:r.n,d:r.m-st.base,c:r.v.length})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];
+  el.innerHTML=`<h4>Simptomi</h4><p><b>Danes: ${t.length?esc(t.join(', ')):'brez vnosa'}</b></p>${top?`<p>${esc(top.n)}: ${sgn(top.d)} % proti običajnim dnevom (${dni(top.c)})</p>`:''}`}
+function renderSym(){
+  if(!SYCAL){const n=new Date();SYCAL={y:n.getFullYear(),m:n.getMonth()}}
+  const first=new Date(SYCAL.y,SYCAL.m,1),off=(first.getDay()+6)%7,dim=new Date(SYCAL.y,SYCAL.m+1,0).getDate(),today=dayStart(Date.now()),
+    MN=['januar','februar','marec','april','maj','junij','julij','avgust','september','oktober','november','december'];
+  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+  for(let d=1;d<=dim;d++){const ms=dMid(SYCAL.y,SYCAL.m,d),fut=ms>today,tg=dayTags(ms),per=tg.includes('Krvavanje');
+    cells+=`<button ${fut?'disabled':`data-sy="${ms}"`} style="font:inherit;font-weight:800;font-size:15px;height:52px;padding:4px 0 0;border-radius:16px;border:3px solid ${ms===today?'#2a2530':'transparent'};background:${per?'#ffc2c9':'#fff'};color:#2a2530;opacity:${fut?.35:1};display:flex;flex-direction:column;align-items:center;gap:3px">${d}<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:36px">${tg.filter(x=>x!=='Krvavanje').slice(0,4).map(x=>`<i style="width:7px;height:7px;border-radius:50%;background:${symCol(x)};border:1.5px solid #2a2530;display:block"></i>`).join('')}</span></button>`}
+  $('sy1').innerHTML=`<h4 style="display:flex;justify-content:space-between;align-items:center;margin:0 0 8px"><button data-synav="-1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">‹</button><span>${MN[SYCAL.m]} ${SYCAL.y}</span><button data-synav="1" style="font:inherit;font-size:22px;font-weight:900;background:none;border:0;padding:4px 12px">›</button></h4>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px;font-weight:800;opacity:.6;margin-bottom:4px">${['P','T','S','Č','P','S','N'].map(x=>`<span>${x}</span>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${cells}</div>`;
+  const st=symStats();
+  $('sy2').innerHTML=`<h4>Odpornost po simptomih</h4>`+(st.rows.length?`<div class="etb">${st.rows.map((r,i)=>`<div data-syrow="${esc(r.n)}" style="cursor:pointer"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${symCol(r.n)};border:2px solid #2a2530;margin-right:7px"></i>${esc(r.n)}<br><small style="font-weight:700">${dni(r.v.length)}${st.base!=null&&r.m!=null?` · ${sgn(r.m-st.base)} proti običajnim`:''}</small></span><b>${r.m==null?'—':sgn(r.m)+' %'}</b></div>`).join('')}${st.base!=null?`<div><span>Brez simptomov<br><small style="font-weight:700">${dni(st.nb)}</small></span><b>${sgn(st.base)} %</b></div>`:''}</div>`:'<p>Tapni dan v koledarju in označi simptome. Tukaj se bo zbrala povprečna odpornost za vsakega.</p>')}
+function daySheet(ms){
+  const k=dkey(ms),r=SYM.d[k]||{t:[],n:''},tg=dayTags(ms),all=symAll(),pm=allPct().find(p=>dkey(p.ms)===k),
+    dn=new Date(ms).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'});
+  const chip=n=>`<button class="syc" data-syt="${all.indexOf(n)}" data-ms="${ms}" style="${tg.includes(n)?'background:'+symCol(n):''}">${esc(n)}</button>`;
+  const g1=SYS,g2=all.filter(n=>!SYS.includes(n));
+  openSheet(`<h3>${dn}</h3>${pm?`<p><b>Odpornost: ${sgn(pm.pct)} %</b></p>`:''}
+  <div style="margin-top:8px">${g1.map(chip).join('')}</div>
+  <label>Zdravila in drugo</label><div>${g2.map(chip).join('')}</div>
+  <div style="display:flex;gap:8px;margin-top:4px"><input id="syn" placeholder="Dodaj svoje (npr. Ibuprofen 400 mg)" style="flex:1;min-width:0"><button class="syc" data-syadd="${ms}" style="margin:0">+</button></div>
+  <label for="syo">Opomba</label><input id="syo" data-ms="${ms}" value="${esc(r.n||'')}">
+  <div class="row"><button class="go" data-sa="close">Končano</button></div>`)}
+function symRefresh(){try{renderSym();symWidget();renderBars()}catch(e){}}
+document.addEventListener('click',e=>{
+  const nv=e.target.closest('[data-synav]');
+  if(nv){SYCAL.m+=+nv.dataset.synav;if(SYCAL.m<0){SYCAL.m=11;SYCAL.y--}if(SYCAL.m>11){SYCAL.m=0;SYCAL.y++}renderSym();return}
+  const d=e.target.closest('[data-sy]');if(d){daySheet(+d.dataset.sy);return}
+  const t=e.target.closest('[data-syt]');
+  if(t){const ms=+t.dataset.ms,n=symAll()[+t.dataset.syt],k=dkey(ms);
+    if(n==='Krvavanje'){const st=periodSet();if(st.has(ms))st.delete(ms);else st.add(ms);CYC=setToCyc(st);try{localStorage.setItem(CKEY,JSON.stringify(CYC))}catch(x){}}
+    else{const r=SYM.d[k]||(SYM.d[k]={t:[],n:''}),i=r.t.indexOf(n);if(i>=0)r.t.splice(i,1);else r.t.push(n);if(!r.t.length&&!r.n)delete SYM.d[k];saveSym()}
+    daySheet(ms);symRefresh();return}
+  const a=e.target.closest('[data-syadd]');
+  if(a){const ms=+a.dataset.syadd,v=($('syn').value||'').trim().slice(0,40);if(!v)return;const all=symAll();
+    if(!all.includes(v))SYM.c.push(v);const k=dkey(ms),r=SYM.d[k]||(SYM.d[k]={t:[],n:''});if(!r.t.includes(v))r.t.push(v);saveSym();daySheet(ms);symRefresh();return}
+  const w=e.target.closest('[data-syrow]');
+  if(w){const n=w.dataset.syrow,r=symStats().rows.find(x=>x.n===n);if(!r)return;
+    openSheet(`<h3>${esc(n)}</h3><div class="etb">${r.v.slice().sort((a,b)=>b.ms-a.ms).map(p=>`<div><span>${new Date(p.ms).toLocaleDateString('sl-SI',{day:'numeric',month:'numeric',year:'2-digit'})}</span><b>${sgn(p.pct)} %</b></div>`).join('')}</div><div class="row"><button class="go" data-sa="close">Zapri</button></div>`)}});
+document.addEventListener('input',e=>{if(e.target.id==='syo'){const k=dkey(+e.target.dataset.ms),r=SYM.d[k]||(SYM.d[k]={t:[],n:''});r.n=e.target.value;if(!r.t.length&&!r.n)delete SYM.d[k];saveSym()}});
 
 /* =============== Hrana =============== */
 const FKEY='interpret-foods';
