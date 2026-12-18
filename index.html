@@ -1310,7 +1310,7 @@ let NL=null;
 function iobAt(T){let b=null,bd=1e9;for(const d of (D.raw.ds||[])){if(!(d.loop&&d.loop.iob&&d.loop.iob.iob!=null))continue;const dd=Math.abs(Date.parse(d.created_at)-T);if(dd<bd){bd=dd;b=+d.loop.iob.iob}}return bd<=12*6e4?b:null}
 function evEnd(t){
   const E=D.raw.E,now=Date.now(),bsum=D.raw.tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>0&&Math.abs(ts(x)-t)<=20*6e4).reduce((a,x)=>a+x.insulin,0),cap=Math.min(now,t+(bsum>=5?6:4)*36e5);
-  const nx=D.raw.tr.filter(x=>x.carbs>0&&ts(x)>t+20*6e4&&ts(x)<cap&&!isRescue(ts(x),x.carbs,E,D.raw.tr)).map(ts).sort((a,b)=>a-b)[0];
+  const nx=D.raw.tr.filter(x=>x.carbs>=10&&ts(x)>t+20*6e4&&ts(x)<cap&&!isRescue(ts(x),x.carbs,E,D.raw.tr)).map(ts).sort((a,b)=>a-b)[0];
   let end=nx||cap,out=false;
   for(const e of E){if(e.mills<t||e.mills>end)continue;const g=e.sgv/K;if(g>10)out=true;
     if(out&&e.mills>=t+90*6e4&&g<=10&&g>=3.9){const w=E.filter(y=>y.mills>=e.mills&&y.mills<=e.mills+30*6e4);
