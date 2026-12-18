@@ -223,9 +223,8 @@ body::after{display:none}
    <button class="w sem" data-k="me"><div class="o n" id="o-me"></div>obrok</button>
    <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
   </div>
-  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
+  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="prof"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
  </div>
- <button class="w wide" id="profw" data-go="prof" style="text-align:left"></button>
  <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
@@ -972,9 +971,7 @@ function drawHome(){
     }
   try{bubbles()}catch(e){}
   buildDays();const p=TODAY.pct;
-  $('pbig').textContent=p==null?'—':sgn(p)+' %';
-  $('plab').textContent=p==null?(D?'premalo podatkov':'ni podatkov'):Math.abs(p)<5?'kot pričakovano':(p>0?'odpornost':'občutljivost')+' · 24 h';
-  renderBars();canWidget();pumpWidget();anWidget();$('reptxt').innerHTML=reportHtml();$('boltxt').innerHTML=bolHtml()}
+  renderBars();try{profWidget()}catch(e){}canWidget();pumpWidget();anWidget();$('reptxt').innerHTML=reportHtml();$('boltxt').innerHTML=bolHtml()}
 function refresh(){drawHome();if(SCR==='day')renderDay();if(SCR==='food')renderFolder()}
 async function load(){
   if(!S.token){$('reptxt').textContent='Odpri nastavitve (⚙︎) in dodaj žeton ali poskusi Demo.';return}
@@ -1291,17 +1288,24 @@ function stratHtml(c){const p=stratPlan(c);
   return`<div class="etb" style="margin-top:8px">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`}
 
 /* ---------- Profil: ICR po delih dneva, delež bolusa, ICR proti OH ---------- */
-const PBL=[['Zajtrk',5,10],['Kosilo',10,15],['Večerja',15,22],['Noč',22,29]];
+const PBL=[['Jutro',5,11],['Opoldne',11,15],['Popoldne',15,18],['Večer',18,29]];
 const pblk=t=>{let h=new Date(t).getHours();if(h<5)h+=24;return PBL.find(b=>h>=b[1]&&h<b[2])||PBL[3]};
-function profPts(){const out=[];for(const f of FD.folders)for(const l of f.logs){const e=effIcr(l);if(e==null)continue;out.push({t:l.t,c:tc(l),e:e*(l.sens!=null?1+l.sens/100:1),f:f.name,s:l.start})}return out}
+function nsMeals(){const out=[];if(!D||!D.raw||!D.raw.tr||!D.raw.E)return out;const tr=D.raw.tr,E=D.raw.E;let last=0;
+  const cs=tr.filter(x=>x.carbs>=5).slice().sort((a,b)=>ts(a)-ts(b));
+  for(const x of cs){const t=ts(x);if(!isFinite(t))continue;if(isRescue(t,x.carbs,E,tr))continue;if(last&&t-last<=20*6e4)continue;if(x.carbs<10)continue;last=t;
+    try{const mi=mealInfo(t);if(!(mi.bolus>0))continue;out.push({id:'ns'+t,t,carbs:+x.carbs,bolus:mi.bolus,off:mi.off,iob:mi.iob,excl:false,rescue:false,ev:{iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end,done:mi.done}})}catch(e){}}
+  return out}
+function allMeals(){const L=[];for(const f of FD.folders)for(const l of f.logs)L.push(l);
+  for(const m of nsMeals())if(!L.some(l=>Math.abs(l.t-m.t)<=2*6e4))L.push(m);return L}
+function profPts(){const out=[];for(const l of allMeals()){const e=effIcr(l);if(e==null)continue;out.push({t:l.t,c:tc(l),e:e*(l.sens!=null?1+l.sens/100:1),s:l.start})}return out}
 const med=a=>{const v=a.slice().sort((x,y)=>x-y),n=v.length;return n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):null};
 function profRows(){const P=profPts();return PBL.map(b=>{const xs=P.filter(p=>pblk(p.t)===b),m=med(xs.map(p=>p.e)),pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,new Date().setHours(b[1]%24,30,0,0)):null;
   let adj=null;if(m&&pr&&xs.length>=3){const full=pr/m-1;adj=Math.max(-.15,Math.min(.15,full));adj=Math.round(adj*20)/20}
   return{b,n:xs.length,m,pr,adj,full:m&&pr?pr/m-1:null}})}
-function todayIcr(){const t0=dayStart(Date.now()),pts=[];for(const f of FD.folders)for(const l of f.logs){if(l.t<t0)continue;const e=effIcr(l);if(e==null)continue;pts.push({t:l.t,c:tc(l),u:tc(l)/e})}
+function todayIcr(){const t0=dayStart(Date.now()),pts=[];for(const l of allMeals()){if(l.t<t0)continue;const e=effIcr(l);if(e==null)continue;pts.push({t:l.t,c:tc(l),u:tc(l)/e})}
   pts.sort((a,b)=>a.t-b.t);let C=0,U=0;pts.forEach(p=>{C+=p.c;U+=p.u;p.run=C/U});return{pts,avg:pts.length?C/U:null}}
-function profWidget(){const el=$('profw');if(!el)return;const T=todayIcr();
-  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">ICR danes</b><span style="font-size:30px;font-weight:900">${T.avg?'1:'+fI(T.avg):'–'}</span></div>`}
+function profWidget(){const T=todayIcr(),pb=$('pbig'),pl=$('plab');if(!pb)return;
+  pb.textContent=T.avg?'1:'+fI(T.avg):'—';pl.textContent='ICR danes'}
 function profWidget_old(){const el=$('profw');if(!el)return;const P=profPts(),m=med(P.map(p=>p.e));
   el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">Profil</b><span style="font-size:20px;font-weight:900">${m?'ICR 1:'+fI(m):'–'}</span></div>`}
 function icrScatter(P){const W=340,H=190,L=34,R=10,T=10,B=26,mx=Math.max(100,...P.map(p=>p.c))*1.05,my=Math.max(12,...P.map(p=>p.e))*1.1,x=v=>L+v/mx*(W-L-R),y=v=>T+(1-v/my)*(H-T-B);
