@@ -557,7 +557,7 @@ function renderDay(){
   const ch=bolChips();
   $('dg2').innerHTML=btn+``+expGraph()+(ch?`<div style="margin-top:8px;text-align:right"><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`:'');
   const A=diffEps(),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
-  $('an').innerHTML=`<h4>Odstopanja</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)} · ${a.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(a.mx))} mmol/l</b>${a.L.map(l=>`<p>${esc(l)}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`)}
+  $('an').innerHTML=`<h4>Odstopanja</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)}</b><p style="font-size:18px;font-weight:800">vzela ${fI(a.bs||0)} E → bi morala ${fI(a.need||0)} E</p></div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`)}
 
 /* ---------- stolpec: dejansko proti pričakovanemu ---------- */
 function tddBar(i){
@@ -578,7 +578,9 @@ function reportHtml(){
   const p=TODAY.pct;let t='Premalo podatkov.';
   if(p!=null){const wk=DAYS.filter(d=>!d.today&&d.pct!=null).map(d=>d.pct),avg=wk.length>=3?Math.round(wk.reduce((a,b)=>a+b,0)/wk.length):null;
     t=`Danes ${sgn(p)} %${avg!=null?` · prej ${sgn(avg)} %`:''}`}
-  return tddBar(TODAY.info)+`<b>${esc(t)}</b>`}
+  const i=TODAY.info,sm='style="opacity:.65;display:block;font-size:12px;white-space:nowrap"';
+  const tb=i?`<div class="etb"><div><span>Dejansko</span><b>${f1(i.a)} E<small ${sm}>bazal ${f1(i.ba)} · bolus ${f1(i.bo)}</small></b></div><div><span>Pričakovano</span><b>${f1(i.e)} E<small ${sm}>bazal ${f1(i.bs)} · obroki ${f1(i.cu)}</small></b></div></div>`:'';
+  return tb+`<b>${esc(t)}</b>`}
 function bolHtml(){
   let h='';
   const st=mealStats();
@@ -834,7 +836,9 @@ function expGraph(hh,cmp){
   [4,10,15,20].filter(v=>v<=hi).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
   {const st=HH<=6?1:HH<=12?2:4,d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=36e5){if(t<t0)continue;const h=new Date(t).getHours();if(h%st===0)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-B}" y2="${H-B+4}" stroke="rgba(42,37,48,.3)"/><text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}}
   s+=`<path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-  s+=`<path d="${P(exp)}" fill="none" stroke="#2a2530" stroke-width="4" stroke-dasharray="0.1 8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  {const am2=new Map(act.map(p=>[Math.round(p[0]/3e5),p[1]])),segs=[];let sg=[];
+   exp.forEach(p=>{const a=am2.get(Math.round(p[0]/3e5));if(a!=null&&Math.abs(a-p[1])<=1){if(sg.length)segs.push(sg);sg=[]}else sg.push(p)});if(sg.length)segs.push(sg);
+   s+=`<path d="${segs.map(P).join('')}" fill="none" stroke="#2a2530" stroke-width="4" stroke-dasharray="0.1 8" stroke-linecap="round" stroke-linejoin="round"/>`}
   try{diffEps(HH).forEach((a,k)=>{if(a.s<t0)return;const X=x(a.s);s+=`<line x1="${X}" x2="${X}" y1="${T+8}" y2="${H-B}" stroke="#2a2530" stroke-width="1.4" stroke-dasharray="4 4"/><text x="${X}" y="${T+6}" font-size="11" font-weight="800" text-anchor="middle" fill="#2a2530">${k+1}</text>`})}catch(e){}
   if(!exp.length)s+=`<text x="${W/2}" y="${H/2}" font-size="12" text-anchor="middle" fill="rgba(42,37,48,.6)">Ni Loopovih napovedi za to obdobje.</text>`;
   return s+'</svg>'}
@@ -852,7 +856,7 @@ function diffEps(hrs){
     if(meal)L.push(`Po obroku ob ${fm(ts(meal))} (${Math.round(meal.carbs)} g).`);
     if(bol){const fl=FL[ts(bol)];L.push(`Bolus ${f1(bol.insulin)} E ob ${fm(ts(bol))}${fl===2?' (označen: ni bil dostavljen)':fl===1?' (označen: sum, da ni bil dostavljen)':''}.`)}
     {const isf=(PROF&&PROF.isf&&PROF.isf.length?profVal(PROF.isf,ep.s):2.5),mu=ep.mx/isf,bs=tr.filter(x=>/Bolus/.test(x.eventType||'')&&!x.automatic&&x.insulin>0&&ts(x)>=(meal?ts(meal)-30*6e4:ep.s-2*36e5)&&ts(x)<=ep.e).reduce((a,x)=>a+x.insulin,0);
-      L.push(`${mu>0?'manjka':'preveč'} ~${f1(Math.abs(mu))} E${bs>0?' ('+(mu>0?'+':'−')+Math.round(Math.abs(mu)/bs*100)+' %)':''}`)}
+      ep.bs=bs;ep.need=Math.max(0,bs+mu)}
     if(!meal&&!bol)L.push(ep.sg>0?'Dvig brez zabeleženega obroka ali bolusa.':'Padec brez zabeleženega bolusa.');
     else if(!meal&&ep.sg>0&&bol)L.push('Sladkor je višji od pričakovanega kljub bolusu: preveri kanilo.');
     return{...ep,L}})}
