@@ -66,6 +66,7 @@ button{border:0;background:none;cursor:pointer;padding:0}
 /* home: widgets */
 .grid{display:grid;grid-template-columns:1fr 1.12fr;gap:12px;margin-bottom:12px}
 .col{display:flex;flex-direction:column;gap:10px}
+.grid .col>.sem{flex:1}.grid .col>#pw{flex:1;display:flex;flex-direction:column;justify-content:center}
 .sem{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:999px;font-size:17px;font-weight:600}
 .o{position:relative;width:38px;height:38px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.55);transition:box-shadow .6s}
 .o::after{content:"";position:absolute;top:9%;left:15%;width:40%;height:26%;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(2px)}
@@ -224,6 +225,7 @@ body::after{display:none}
   </div>
   <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
  </div>
+ <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
@@ -543,7 +545,7 @@ function renderDay(){
   const btn=`<div class="dgb">${[3,6,12,24].map(h=>`<button data-dgh="${h}" class="${h===DGH?'on':''}">${h} h</button>`).join('')}</div>`;
   if(!an){$('dg').innerHTML=btn+dayGraph();const c=countEps(D.raw.E,Date.now()-DGH*36e5);$('dcirc').innerHTML=`<span class="cc hy">${c.lo}</span><span class="cc hr">${c.hi}</span>`;return}
   const ch=bolChips();
-  $('dg2').innerHTML=btn+`<div style="font-size:12px;opacity:.7;margin:-2px 0 6px">Vijolična: kar je Loop pričakoval 1 h prej · siva: dejansko · obarvano: razlika</div>`+expGraph()+(ch?`<div style="margin-top:8px;text-align:right"><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`:'');
+  $('dg2').innerHTML=btn+``+expGraph()+(ch?`<div style="margin-top:8px;text-align:right"><button id="flm" aria-label="Bolus, ki ga nisi dobila" style="font:inherit;font-size:22px;font-weight:900;line-height:1;width:44px;height:34px;border:3px solid #2a2530;border-radius:999px;background:#fff;color:#2a2530;padding:0">⋯</button></div>`:'');
   const A=diffEps(),fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
   $('an').innerHTML=`<h4>Odstopanja</h4>`+(A.length?A.map(a=>`<div class="an"><div class="o ${a.sg>0?'y':'r'}"></div><div><b>${fm(a.s)}–${fm(a.e)} · ${a.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(a.mx))} mmol/l</b>${a.L.map(l=>`<p>${esc(l)}</p>`).join('')}</div></div>`).join(''):`<div class="empty">Ni večjih odstopanj od pričakovanega.</div>`)}
 
@@ -812,20 +814,20 @@ function expSeries(t0,t1){
   return out}
 function bolChips(){
   const now2=Date.now();return(D&&D.raw?D.raw.tr.filter(b=>/Bolus/.test(b.eventType||'')&&b.insulin>=1&&now2-ts(b)<DGH*36e5&&now2-ts(b)>=0).sort((a,b)=>ts(b)-ts(a)).slice(0,10):[]).map(b=>{const t=ts(b),fw=FL[t]||0,bg=fw===2?'#ff6b70':fw===1?'#ffc24d':'#fff';return`<button data-fl="${t}" style="font:inherit;font-size:13px;font-weight:800;padding:6px 10px;margin:4px 6px 0 0;border:3px solid #2a2530;border-radius:999px;background:${bg};color:#2a2530">${new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'})} · ${f1(b.insulin)} E${fw===2?' · zagotovo':fw===1?' · sum':''}</button>`}).join('')}
-function expGraph(){
-  const now=Date.now(),t0=now-DGH*36e5,t1=now,W=340,H=220,L=28,R=10,T=12,B=26;
+function expGraph(hh,cmp){
+  const HH=hh||DGH,now=Date.now(),t0=now-HH*36e5,t1=now,W=340,H=cmp?150:220,L=28,R=10,T=12,B=26;
   const act=D.raw.E.filter(e=>e.mills>=t0).map(e=>[e.mills,e.sgv/K]),exp=expSeries(t0,t1);
   const hi=Math.min(20,Math.max(12,Math.ceil(Math.max(...act.map(p=>p[1]),...exp.map(p=>p[1]),0)+1)));
   const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>T+(1-(Math.max(2,Math.min(hi,v))-2)/(hi-2))*(H-T-B);
   const P=arr=>arr.length?'M'+arr.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L'):'';
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pričakovana in dejanska glukoza"><rect x="${L}" y="${y(10)}" width="${W-L-R}" height="${y(3.9)-y(10)}" fill="rgba(120,200,140,.22)"/>`;
   [4,10,15,20].filter(v=>v<=hi).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
-  {const st=DGH<=6?1:DGH<=12?2:4,d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=36e5){if(t<t0)continue;const h=new Date(t).getHours();if(h%st===0)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-B}" y2="${H-B+4}" stroke="rgba(42,37,48,.3)"/><text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}}
+  {const st=HH<=6?1:HH<=12?2:4,d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=36e5){if(t<t0)continue;const h=new Date(t).getHours();if(h%st===0)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-B}" y2="${H-B+4}" stroke="rgba(42,37,48,.3)"/><text x="${x(t)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`}}
   const am=new Map(act.map(p=>[Math.round(p[0]/3e5),p[1]]));
-  for(const [t,v] of exp){const a=am.get(Math.round(t/3e5));if(a==null)continue;const y1=y(a),y2=y(v),w=Math.max(1.5,(W-L-R)/(DGH*12));
+  for(const [t,v] of exp){const a=am.get(Math.round(t/3e5));if(a==null)continue;const y1=y(a),y2=y(v),w=Math.max(1.5,(W-L-R)/(HH*12));
     s+=`<rect x="${x(t)-w/2}" y="${Math.min(y1,y2)}" width="${w}" height="${Math.abs(y1-y2)}" fill="${a>=v?'rgba(255,150,70,.35)':'rgba(140,120,230,.35)'}"/>`}
-  s+=`<path d="${P(act)}" fill="none" stroke="rgba(42,37,48,.35)" stroke-width="1.8" stroke-linejoin="round"/>`;
-  s+=`<path d="${P(exp)}" fill="none" stroke="#7b5bd6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s+=`<path d="${P(act)}" fill="none" stroke="#2a2530" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s+=`<path d="${P(exp)}" fill="none" stroke="#7b5bd6" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>`;
   if(!exp.length)s+=`<text x="${W/2}" y="${H/2}" font-size="12" text-anchor="middle" fill="rgba(42,37,48,.6)">Ni Loopovih napovedi za to obdobje.</text>`;
   return s+'</svg>'}
 function diffEps(hrs){
@@ -901,13 +903,10 @@ document.addEventListener('click',e=>{
 let DAYMODE='day';
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.dataset.go==='day')DAYMODE=g.id==='anw'?'an':'day'},true);
 function anWidget(){
-  const el=$('anw');if(!el)return;if(!D||!D.raw){el.innerHTML='<h4>Anomalije</h4><p>Ni podatkov.</p>';return}
+  const el=$('anw');if(!el)return;if(!D||!D.raw){el.innerHTML='<h4>Anomalije</h4>';return}
   let A=[];try{A=diffEps(24)}catch(e){}
-  const big=A.some(a=>Math.abs(a.mx)>=3.5),n=A.length;
-  const bg=n===0?'#a8e6a1':big?'#ffe08a':'';
-  if(bg){el.style.setProperty('background',bg,'important');el.style.setProperty('background-image','none','important')}else{el.style.removeProperty('background');el.style.removeProperty('background-image')}
-  const last=A[A.length-1],fm=m=>new Date(m).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
-  el.innerHTML=`<h4>Anomalije</h4><div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:34px;font-weight:900">${n}</span><span style="opacity:.75">${n===0?'Vse po pričakovanju (24 h)':n===1?'odstopanje v 24 h':'odstopanj v 24 h'}</span></div>${last?`<p style="margin-top:4px">Zadnje ${fm(last.s)}: ${last.sg>0?'višja':'nižja'} od pričakovane za ${f1(Math.abs(last.mx))} mmol/l.</p>`:''}`}
+  let g='';try{g=expGraph(6,1)}catch(e){}
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">Anomalije</b><span style="font-size:20px;font-weight:900">${A.length}</span></div>${g}`}
 
 
 /* ---------- koledar menstruacije in faze ---------- */
@@ -1052,8 +1051,18 @@ function show(n){SCR=n;document.querySelectorAll('.scr').forEach(s=>s.classList.
   $('fab').style.display=n==='food'?'block':'none';
   if(n==='foods')renderList();else if(n==='food')renderFolder();else if(n==='day')renderDay();else if(n==='cyc')renderCyc();else if(n==='sym'){renderSym();symFill()}
   const el=$('s-'+n);if(el)el.scrollTop=0}
-const go=n=>{NAV.push(n);show(n)};
+let BUF=false;const ensureBuf=()=>{if(!BUF){try{history.pushState({b:1},'')}catch(e){}BUF=true}};
+const go=n=>{ensureBuf();NAV.push(n);show(n)};
 const back=()=>{if(NAV.length>1)NAV.pop();show(NAV[NAV.length-1])};
+ensureBuf();
+window.addEventListener('popstate',()=>{BUF=false;
+  if($('sheet').classList.contains('open')){closeSheet();ensureBuf();return}
+  if(NAV.length>1){back();ensureBuf()}});
+(()=>{let x0=null,y0=0;
+  document.addEventListener('touchstart',e=>{const t=e.touches[0];x0=e.touches.length===1&&t.clientX<28?t.clientX:null;y0=t.clientY},{passive:true});
+  document.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=Math.abs(t.clientY-y0);x0=null;
+    if(dx>70&&dy<60){if($('sheet').classList.contains('open'))closeSheet();else if(NAV.length>1)back()}},{passive:true});
+  document.addEventListener('touchcancel',()=>{x0=null},{passive:true})})();
 
 
 /* =============== Simptomi =============== */
