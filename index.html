@@ -225,12 +225,12 @@ body::after{display:none}
   </div>
   <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
  </div>
+ <button class="w wide" id="profw" data-go="prof" style="text-align:left"></button>
  <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow"><button class="w" data-go="day" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
  <button class="w wide" id="symw" data-go="sym" style="text-align:left"></button>
- <button class="w wide" id="profw" data-go="prof" style="text-align:left"></button>
  <button class="w wide" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
 </main>
 
@@ -244,6 +244,7 @@ body::after{display:none}
 
 <main id="s-prof" class="scr">
  <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Profil</div><span style="width:46px;flex:none"></span></div>
+ <div class="w gbox" id="pf0"></div>
  <div class="w gbox" id="pf1"></div>
  <div class="w gbox" id="pf2"></div>
  <div class="w gbox" id="pf3" style="margin-bottom:24px"></div>
@@ -1290,14 +1291,18 @@ function stratHtml(c){const p=stratPlan(c);
   return`<div class="etb" style="margin-top:8px">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`}
 
 /* ---------- Profil: ICR po delih dneva, delež bolusa, ICR proti OH ---------- */
-const PBL=[['Zajtrek',5,10],['Kosilo',10,15],['Večerja',15,22],['Noč',22,29]];
+const PBL=[['Zajtrk',5,10],['Kosilo',10,15],['Večerja',15,22],['Noč',22,29]];
 const pblk=t=>{let h=new Date(t).getHours();if(h<5)h+=24;return PBL.find(b=>h>=b[1]&&h<b[2])||PBL[3]};
 function profPts(){const out=[];for(const f of FD.folders)for(const l of f.logs){const e=effIcr(l);if(e==null)continue;out.push({t:l.t,c:tc(l),e:e*(l.sens!=null?1+l.sens/100:1),f:f.name,s:l.start})}return out}
 const med=a=>{const v=a.slice().sort((x,y)=>x-y),n=v.length;return n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):null};
 function profRows(){const P=profPts();return PBL.map(b=>{const xs=P.filter(p=>pblk(p.t)===b),m=med(xs.map(p=>p.e)),pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,new Date().setHours(b[1]%24,30,0,0)):null;
   let adj=null;if(m&&pr&&xs.length>=3){const full=pr/m-1;adj=Math.max(-.15,Math.min(.15,full));adj=Math.round(adj*20)/20}
   return{b,n:xs.length,m,pr,adj,full:m&&pr?pr/m-1:null}})}
-function profWidget(){const el=$('profw');if(!el)return;const P=profPts(),m=med(P.map(p=>p.e));
+function todayIcr(){const t0=dayStart(Date.now()),pts=[];for(const f of FD.folders)for(const l of f.logs){if(l.t<t0)continue;const e=effIcr(l);if(e==null)continue;pts.push({t:l.t,c:tc(l),u:tc(l)/e})}
+  pts.sort((a,b)=>a.t-b.t);let C=0,U=0;pts.forEach(p=>{C+=p.c;U+=p.u;p.run=C/U});return{pts,avg:pts.length?C/U:null}}
+function profWidget(){const el=$('profw');if(!el)return;const T=todayIcr();
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">ICR danes</b><span style="font-size:30px;font-weight:900">${T.avg?'1:'+fI(T.avg):'–'}</span></div>`}
+function profWidget_old(){const el=$('profw');if(!el)return;const P=profPts(),m=med(P.map(p=>p.e));
   el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">Profil</b><span style="font-size:20px;font-weight:900">${m?'ICR 1:'+fI(m):'–'}</span></div>`}
 function icrScatter(P){const W=340,H=190,L=34,R=10,T=10,B=26,mx=Math.max(100,...P.map(p=>p.c))*1.05,my=Math.max(12,...P.map(p=>p.e))*1.1,x=v=>L+v/mx*(W-L-R),y=v=>T+(1-v/my)*(H-T-B);
   let g=`<svg viewBox="0 0 ${W} ${H}">`;[0,5,10,15].filter(v=>v<=my).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
@@ -1305,7 +1310,16 @@ function icrScatter(P){const W=340,H=190,L=34,R=10,T=10,B=26,mx=Math.max(100,...
   const pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,Date.now()):null;if(pr)g+=`<line x1="${L}" x2="${W-R}" y1="${y(pr)}" y2="${y(pr)}" stroke="#2a2530" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
   P.forEach(p=>{g+=`<circle cx="${x(p.c)}" cy="${y(p.e)}" r="6" fill="#b25fe6" stroke="#2a2530" stroke-width="2.5"/>`});
   return g+'</svg>'}
+function todayGraph(T){const W=340,H=170,L=34,R=10,Tp=10,B=26,x=t=>L+(t-dayStart(Date.now()))/864e5*(W-L-R),my=Math.max(12,...T.pts.map(p=>Math.max(p.run,p.c/p.u)))*1.1,y=v=>Tp+(1-v/my)*(H-Tp-B);
+  let g=`<svg viewBox="0 0 ${W} ${H}">`;[0,5,10,15].filter(v=>v<=my).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
+  [0,6,12,18,24].forEach(h=>{g+=`<text x="${x(dayStart(Date.now())+h*36e5)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${h}</text>`});
+  const pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,Date.now()):null;if(pr)g+=`<line x1="${L}" x2="${W-R}" y1="${y(pr)}" y2="${y(pr)}" stroke="#2a2530" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
+  if(T.pts.length){let d='';T.pts.forEach((p,i)=>{d+=(i?'L':'M')+x(p.t).toFixed(1)+','+y(p.run).toFixed(1)});const last=T.pts[T.pts.length-1];d+='L'+x(Math.max(last.t,Date.now())).toFixed(1)+','+y(last.run).toFixed(1);
+    g+=`<path d="${d}" fill="none" stroke="#2a2530" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    T.pts.forEach(p=>{g+=`<circle cx="${x(p.t)}" cy="${y(p.c/p.u)}" r="6" fill="#b25fe6" stroke="#2a2530" stroke-width="2.5"/>`})}
+  return g+'</svg>'}
 function renderProf(){
+  const T=todayIcr();$('pf0').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h4 style="margin:0">ICR danes</h4><b style="font-size:26px;font-weight:900">${T.avg?'1:'+fI(T.avg):'–'}</b></div>${todayGraph(T)}`;
   const rows=profRows(),P=profPts();
   $('pf1').innerHTML=`<h4>ICR po delih dneva</h4><div class="etb">${rows.map(r=>`<div><span>${r.b[0]}</span><b>${r.m?`1:${fI(r.m)}${r.pr?` <small style="opacity:.6">· profil 1:${fI(r.pr)}</small>`:''}`:'—'}<small style="opacity:.6;display:block;font-size:13px">${r.adj!=null?`predlog ${r.adj>0?'+':''}${Math.round(r.adj*100)} % inzulina · 1:${fI(r.pr/(1+r.adj))} (${r.n})`:`${r.n} ${r.n===1?'obrok':'obrokov'}`}</small></b></div>`).join('')}</div>`;
   const d7=DAYS.filter(d=>d.i&&d.i.a>5).slice(-7),ba=d7.length?d7.reduce((a,d)=>a+(d.i.ba||0),0)/d7.length:null,bo=d7.length?d7.reduce((a,d)=>a+(d.i.bo||0),0)/d7.length:null;
