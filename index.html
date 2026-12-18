@@ -245,6 +245,7 @@ body::after{display:none}
  <div class="hdr"><button class="gl" data-back aria-label="Nazaj"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M17 3.5 6 12l11 8.5z" fill="#2a2530" stroke="#2a2530" stroke-width="3" stroke-linejoin="round"/></svg></button><div class="w ttl">Profil</div><span style="width:46px;flex:none"></span></div>
  <div class="w gbox" id="pf0"></div>
  <div class="w gbox" id="pf1"></div>
+ <div class="w gbox" id="pf4"></div>
  <div class="w gbox" id="pf2"></div>
  <div class="w gbox" id="pf3" style="margin-bottom:24px"></div>
 </main>
@@ -1287,32 +1288,44 @@ function stratHtml(c){const p=stratPlan(c);
   const sp=p.carbs>=60&&!p.hasBest,b1=sp?Math.round(p.pre*.7*10)/10:p.pre,b2=sp?Math.round((p.pre-b1)*10)/10:0,rows=[['Prebolus',p.t>0?`${p.t} min pred obrokom`:'ob obroku'],['Bolus',`${fI(b1)} E`],...(sp&&b2>0?[['Po ~90 min',`${fI(b2)} E, če sladkor > 8`]]:[]),['Korekcije',p.cor>0?`po ~60 min: do ${fI(p.cor)} E`:'ni predvidenih'],['Sladkor',`${f1(p.g)} mmol/l`],['IOB',`${f1(p.iob)} E`],['ICR danes',`1:${fI(p.icr)}`]];
   return`<div class="etb" style="margin-top:8px">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`}
 
-/* ---------- Profil: ICR po delih dneva, delež bolusa, ICR proti OH ---------- */
+/* ---------- ICR iz Nightscouta: skupni OH / skupni inzulin ---------- */
 const PBL=[['Jutro',5,11],['Opoldne',11,15],['Popoldne',15,18],['Večer',18,29]];
 const pblk=t=>{let h=new Date(t).getHours();if(h<5)h+=24;return PBL.find(b=>h>=b[1]&&h<b[2])||PBL[3]};
-function nsMeals(){const out=[];if(!D||!D.raw||!D.raw.tr||!D.raw.E)return out;const tr=D.raw.tr,E=D.raw.E;let last=0;
-  const cs=tr.filter(x=>x.carbs>=5).slice().sort((a,b)=>ts(a)-ts(b));
-  for(const x of cs){const t=ts(x);if(!isFinite(t))continue;if(isRescue(t,x.carbs,E,tr))continue;if(last&&t-last<=20*6e4)continue;if(x.carbs<10)continue;last=t;
-    try{const mi=mealInfo(t);if(!(mi.bolus>0))continue;out.push({id:'ns'+t,t,carbs:+x.carbs,bolus:mi.bolus,off:mi.off,iob:mi.iob,excl:false,rescue:false,ev:{iob:mi.iob,bols:mi.bols,ins:mi.ins,resc:mi.resc,comp:mi.comp,end:mi.end,done:mi.done}})}catch(e){}}
+const ICKEY='interpret-icr';let ICS={};try{ICS=JSON.parse(localStorage.getItem(ICKEY)||'{}')}catch(e){}
+const saveIc=()=>{try{const lim=Date.now()-35*864e5;for(const k in ICS)if(+k<lim)delete ICS[k];localStorage.setItem(ICKEY,JSON.stringify(ICS))}catch(e){}};
+let ICERR='';
+function icrLive(){const out=[];ICERR='';if(!D||!D.raw||!D.raw.tr||!D.raw.E)return out;const tr=D.raw.tr,E=D.raw.E;let last=0;
+  const cs=tr.filter(x=>+x.carbs>=5).slice().sort((a,b)=>ts(a)-ts(b));
+  for(const x of cs){try{const t=ts(x),c0=+x.carbs;if(!isFinite(t)||t<Date.now()-26*36e5)continue;if(isRescue(t,c0,E,tr))continue;if(last&&t-last<=20*6e4)continue;if(c0<10)continue;last=t;
+    const mi=mealInfo(t);if(!(mi.bolus>0))continue;
+    const c=c0+(mi.comp||[]).reduce((a,y)=>a+y.g,0);let u=mi.bolus+(mi.ins||[]).reduce((a,y)=>a+y.u,0);
+    const rg=(mi.resc||[]).reduce((a,y)=>a+y.g,0);if(rg&&PROF&&PROF.icr&&PROF.icr.length)u=Math.max(u*.5,u-rg/profVal(PROF.icr,t));
+    out.push({t,c,u,d:!!mi.done,h:rg>0})}catch(e){ICERR=String(e&&e.message||e)}}
   return out}
-function allMeals(){const L=[];for(const f of FD.folders)for(const l of f.logs)L.push(l);
-  for(const m of nsMeals())if(!L.some(l=>Math.abs(l.t-m.t)<=2*6e4))L.push(m);return L}
-function profPts(){const out=[];for(const l of allMeals()){const e=effIcr(l);if(e==null)continue;out.push({t:l.t,c:tc(l),e:e*(l.sens!=null?1+l.sens/100:1),s:l.start})}return out}
+function icrMeals(days){const live=icrLive();let ch=false;
+  for(const m of live)if(m.d){const k=String(m.t),o=ICS[k];if(!o||o.c!==m.c||o.u!==m.u){ICS[k]={c:m.c,u:m.u,h:m.h};ch=true}}
+  if(ch)saveIc();
+  const all=new Map();for(const k in ICS)all.set(+k,{t:+k,c:ICS[k].c,u:ICS[k].u,d:true,h:ICS[k].h});
+  for(const m of live)if(!m.d&&!all.has(m.t))all.set(m.t,m);
+  const lim=Date.now()-days*864e5;return[...all.values()].filter(m=>m.t>=lim&&m.u>0).sort((a,b)=>a.t-b.t)}
+function icrAvg(ms,noOut){ms=ms.filter(m=>m.u>0);if(!ms.length)return{avg:null,n:0,out:0,ms};
+  let out=[];if(!noOut&&ms.length>=4){const md=med(ms.map(m=>m.c/m.u));out=ms.filter(m=>m.c/m.u<md*.55)}
+  const ok=ms.filter(m=>!out.includes(m)),C=ok.reduce((a,m)=>a+m.c,0),U=ok.reduce((a,m)=>a+m.u,0);
+  return{avg:U>0?C/U:null,n:ok.length,out:out.length,ms:ok}}
 const med=a=>{const v=a.slice().sort((x,y)=>x-y),n=v.length;return n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):null};
-function profRows(){const P=profPts();return PBL.map(b=>{const xs=P.filter(p=>pblk(p.t)===b),m=med(xs.map(p=>p.e)),pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,new Date().setHours(b[1]%24,30,0,0)):null;
-  let adj=null;if(m&&pr&&xs.length>=3){const full=pr/m-1;adj=Math.max(-.15,Math.min(.15,full));adj=Math.round(adj*20)/20}
-  return{b,n:xs.length,m,pr,adj,full:m&&pr?pr/m-1:null}})}
-function todayIcr(){const t0=dayStart(Date.now()),pts=[];for(const l of allMeals()){if(l.t<t0)continue;const e=effIcr(l);if(e==null)continue;pts.push({t:l.t,c:tc(l),u:tc(l)/e})}
-  pts.sort((a,b)=>a.t-b.t);let C=0,U=0;pts.forEach(p=>{C+=p.c;U+=p.u;p.run=C/U});return{pts,avg:pts.length?C/U:null}}
-function profWidget(){const T=todayIcr(),pb=$('pbig'),pl=$('plab');if(!pb)return;
-  pb.textContent=T.avg?'1:'+fI(T.avg):'—';pl.textContent='ICR danes'}
-function profWidget_old(){const el=$('profw');if(!el)return;const P=profPts(),m=med(P.map(p=>p.e));
-  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px;font-weight:900">Profil</b><span style="font-size:20px;font-weight:900">${m?'ICR 1:'+fI(m):'–'}</span></div>`}
-function icrScatter(P){const W=340,H=190,L=34,R=10,T=10,B=26,mx=Math.max(100,...P.map(p=>p.c))*1.05,my=Math.max(12,...P.map(p=>p.e))*1.1,x=v=>L+v/mx*(W-L-R),y=v=>T+(1-v/my)*(H-T-B);
+function todayIcr(){const t0=dayStart(Date.now()),ms=icrMeals(7).filter(m=>m.t>=t0);let C=0,U=0;const pts=ms.map(m=>{C+=m.c;U+=m.u;return{t:m.t,c:m.c,u:m.u,run:C/U}});return{pts,avg:pts.length?C/U:null}}
+function profRows(){const ms=icrMeals(7),A=icrAvg(ms),keep=new Set(A.ms);
+  return PBL.map(b=>{const xs=ms.filter(m=>pblk(m.t)===b&&keep.has(m)),C=xs.reduce((a,m)=>a+m.c,0),U=xs.reduce((a,m)=>a+m.u,0),m=U>0?C/U:null,
+    pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,new Date().setHours(b[1]%24,30,0,0)):null;
+    let adj=null;if(m&&pr&&xs.length>=3){adj=Math.max(-.15,Math.min(.15,pr/m-1));adj=Math.round(adj*20)/20}
+    return{b,n:xs.length,m,pr,adj}})}
+function profWidget(){const pb=$('pbig'),pl=$('plab');if(!pb)return;let A={avg:null};try{A=icrAvg(icrMeals(7))}catch(e){ICERR=String(e)}
+  pb.textContent=A.avg?'1:'+fI(A.avg):'—';pl.textContent='ICR · teden'+(/dbg/.test(location.search)?` (${A.n||0}${ICERR?' '+ICERR:''})`:'')}
+function icrScatter(P){const W=340,H=190,L=34,R=10,T=10,B=26,mx=Math.max(100,...P.map(p=>p.c))*1.05,my=Math.max(12,...P.map(p=>p.c/p.u))*1.1,x=v=>L+v/mx*(W-L-R),y=v=>T+(1-v/my)*(H-T-B);
   let g=`<svg viewBox="0 0 ${W} ${H}">`;[0,5,10,15].filter(v=>v<=my).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
   [0,25,50,75,100].filter(v=>v<=mx).forEach(v=>{g+=`<text x="${x(v)}" y="${H-8}" font-size="10" text-anchor="middle" fill="rgba(42,37,48,.55)">${v}</text>`});
   const pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,Date.now()):null;if(pr)g+=`<line x1="${L}" x2="${W-R}" y1="${y(pr)}" y2="${y(pr)}" stroke="#2a2530" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
-  P.forEach(p=>{g+=`<circle cx="${x(p.c)}" cy="${y(p.e)}" r="6" fill="#b25fe6" stroke="#2a2530" stroke-width="2.5"/>`});
+  P.forEach(p=>{g+=`<circle cx="${x(p.c)}" cy="${y(p.c/p.u)}" r="6" fill="${p.out?'none':'#b25fe6'}" stroke="#2a2530" stroke-width="2.5"/>`});
   return g+'</svg>'}
 function todayGraph(T){const W=340,H=170,L=34,R=10,Tp=10,B=26,x=t=>L+(t-dayStart(Date.now()))/864e5*(W-L-R),my=Math.max(12,...T.pts.map(p=>Math.max(p.run,p.c/p.u)))*1.1,y=v=>Tp+(1-v/my)*(H-Tp-B);
   let g=`<svg viewBox="0 0 ${W} ${H}">`;[0,5,10,15].filter(v=>v<=my).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(42,37,48,.12)"/><text x="${L-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="rgba(42,37,48,.55)">${v}</text>`});
@@ -1323,12 +1336,15 @@ function todayGraph(T){const W=340,H=170,L=34,R=10,Tp=10,B=26,x=t=>L+(t-dayStart
     T.pts.forEach(p=>{g+=`<circle cx="${x(p.t)}" cy="${y(p.c/p.u)}" r="6" fill="#b25fe6" stroke="#2a2530" stroke-width="2.5"/>`})}
   return g+'</svg>'}
 function renderProf(){
-  const T=todayIcr();$('pf0').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h4 style="margin:0">ICR danes</h4><b style="font-size:26px;font-weight:900">${T.avg?'1:'+fI(T.avg):'–'}</b></div>${todayGraph(T)}`;
-  const rows=profRows(),P=profPts();
-  $('pf1').innerHTML=`<h4>ICR po delih dneva</h4><div class="etb">${rows.map(r=>`<div><span>${r.b[0]}</span><b>${r.m?`1:${fI(r.m)}${r.pr?` <small style="opacity:.6">· profil 1:${fI(r.pr)}</small>`:''}`:'—'}<small style="opacity:.6;display:block;font-size:13px">${r.adj!=null?`predlog ${r.adj>0?'+':''}${Math.round(r.adj*100)} % inzulina · 1:${fI(r.pr/(1+r.adj))} (${r.n})`:`${r.n} ${r.n===1?'obrok':'obrokov'}`}</small></b></div>`).join('')}</div>`;
+  let ms=[],A={avg:null,out:0},rows=[],T={pts:[],avg:null};try{ms=icrMeals(7);A=icrAvg(ms);rows=profRows();T=todayIcr()}catch(e){ICERR=String(e)}
+  $('pf0').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h4 style="margin:0">Danes</h4><b style="font-size:26px;font-weight:900">${T.avg?'1:'+fI(T.avg):'–'}</b></div>${todayGraph(T)}`;
+  $('pf1').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h4 style="margin:0">Teden po delih dneva</h4><b style="font-size:26px;font-weight:900">${A.avg?'1:'+fI(A.avg):'–'}</b></div><div class="etb" style="margin-top:8px">${rows.map(r=>`<div><span>${r.b[0]}</span><b>${r.m?`1:${fI(r.m)}${r.pr?` <small style="opacity:.6">· profil 1:${fI(r.pr)}</small>`:''}`:'—'}<small style="opacity:.6;display:block;font-size:13px">${r.adj!=null?`predlog ${r.adj>0?'+':''}${Math.round(r.adj*100)} % inzulina · 1:${fI(r.pr/(1+r.adj))} (${r.n})`:`${r.n} ${r.n===1?'obrok':'obrokov'}`}</small></b></div>`).join('')}</div>${A.out?`<div class="fwarn" style="text-align:center">${A.out} ${A.out===1?'izjema izločena':'izjem izločenih'} (slaščice, rogljički)</div>`:''}`;
+  const days=[];for(let k=6;k>=0;k--){const d0=dayStart(Date.now())-k*864e5,dm=ms.filter(m=>m.t>=d0&&m.t<d0+864e5),a=icrAvg(dm,true);days.push([new Date(d0+36e5*12),a.avg,dm.length])}
+  $('pf4').innerHTML=`<h4>Dnevi</h4><div class="etb">${days.map(([d,v,n])=>`<div><span>${DN[d.getDay()]} ${d.getDate()}.</span><b>${v?'1:'+fI(v):'—'}<small style="opacity:.6"> · ${n}</small></b></div>`).join('')}</div>`;
   const d7=DAYS.filter(d=>d.i&&d.i.a>5).slice(-7),ba=d7.length?d7.reduce((a,d)=>a+(d.i.ba||0),0)/d7.length:null,bo=d7.length?d7.reduce((a,d)=>a+(d.i.bo||0),0)/d7.length:null;
   $('pf2').innerHTML=`<h4>Inzulin na dan (povp. ${d7.length} dni)</h4>${ba!=null?`<div class="etb"><div><span>Bazal</span><b>${f1(ba)} E</b></div><div><span>Bolus</span><b>${f1(bo)} E</b></div><div><span>Delež bolusa</span><b>${Math.round(bo/(ba+bo)*100)} %</b></div></div>`:'<div class="empty">Ni podatkov.</div>'}`;
-  $('pf3').innerHTML=`<h4>ICR proti OH</h4>${P.length?icrScatter(P):'<div class="empty">Točke se pokažejo po končani analizi obrokov.</div>'}`}
+  const keep=new Set(A.ms||[]);
+  $('pf3').innerHTML=`<h4>ICR proti OH</h4>${ms.length?icrScatter(ms.map(m=>({c:m.c,u:m.u,out:!keep.has(m)}))):'<div class="empty">Ni obrokov.</div>'}${/dbg/.test(location.search)&&ICERR?`<div class="fwarn">${ICERR}</div>`:''}`}
 function warnings(ls){const w=[],c=ls.map(l=>l.carbs).filter(x=>x>0);
   if(c.length>=3&&Math.max(...c)/Math.min(...c)>1.3)w.push('Količine ogljikovih hidratov se med vnosi precej razlikujejo, zato je povprečje manj zanesljivo.');
   const st=ls.map(l=>l.start).filter(x=>x!=null);if(st.length>=3&&Math.max(...st)-Math.min(...st)>3)w.push('Začetna glukoza se med vnosi precej razlikuje.');
