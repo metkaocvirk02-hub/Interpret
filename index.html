@@ -217,6 +217,7 @@ body::after{display:none}
 .editing>.wu.drag{animation:none;z-index:50;opacity:.92;box-shadow:0 10px 24px rgba(0,0,0,.25);position:relative}
 #edone{display:none;position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:90;font:inherit;font-weight:900;font-size:18px;padding:12px 28px;border:3px solid #2a2530;border-radius:999px;background:#ffb98a;color:#2a2530}
 .editing~#edone,body.ed #edone{display:block}
+#chartw,#monthw{display:none!important}
 </style></head>
 <body>
 <div id="bg"></div>
@@ -230,14 +231,14 @@ body::after{display:none}
    <button class="w sem" data-k="me"><div class="o n" id="o-me"></div>obrok</button>
    <button class="w sem" data-k="sl"><div class="o n" id="o-sl"></div>spanje</button>
   </div>
-  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="prof"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
+  <div class="col" style="min-width:0"><button class="w" id="pw" data-go="day"><div id="pbig">—</div><div id="plab"></div></button><div id="bub"></div></div>
  </div>
  <button class="w wide" id="anw" data-go="day" style="text-align:left"></button>
  <div class="w wide" id="canw" role="button" style="text-align:left;cursor:pointer"></div>
  <div class="reprow" id="wrep"><button class="w" data-go="use" style="margin:0;flex:1;width:auto;min-width:0"><h4>Poročilo</h4><p id="reptxt">…</p></button><div class="cw"><span class="cc hy" data-wk="lo" id="wlo">–</span><span class="cc hr" data-wk="hi" id="whi">–</span></div></div>
  <button class="w wide" id="monthw" data-go="cyc"></button>
  <button class="w wide" id="symw" data-go="sym" style="text-align:left"></button>
- <button class="w wide" id="wbol" data-go="foods"><h4>Bolus strategije</h4><p id="boltxt">…</p></button>
+ <button class="w wide" id="wbol" data-go="foods"><h4>Hrana</h4><p id="boltxt">…</p></button>
 </main>
 
 <main id="s-cyc" class="scr">
@@ -593,18 +594,8 @@ function reportHtml(){
   const i=TODAY.info;
   return i?`<div style="font-size:30px;font-weight:900;line-height:1.1">${f1(i.a)}<span style="opacity:.5"> / ${f1(i.e)} E</span></div>`:`<b>${esc(t)}</b>`}
 function bolHtml(){
-  let h='';
-  const st=mealStats();
-  if(PROF&&st.all.length){
-    const fm=t=>new Date(t).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
-    const lines=st.d24.slice(-4).map(m=>`${fm(m.t)} · ${m.c} g · ${m.p>=10?'premalo ':m.p<=-10?'preveč ':'približno prav '}${Math.abs(m.p)>=10?'('+sgn(m.p)+' %)':''}`);
-    if(lines.length)h+=`<div style="margin:4px 0 6px">${lines.map(esc).join('<br>')}</div>`;
-    const a=st.a24!=null&&st.d24.length>=2?st.a24:st.aAll,n=st.a24!=null&&st.d24.length>=2?st.d24.length:st.all.length,sg=icrSuggest(a);
-    if(a!=null){h+=`<b>Povprečno ${sgn(a)} % (${n} ${n===1?'obrok':'obrokov'}).</b> `;
-      h+=sg?`Predlog: ICR 1:${f1(sg.cur).replace(',0','')} → 1:${f1(sg.nw).replace(',0','')} (${sg.more?'10 % več':'10 % manj'} inzulina na g).`:'Brez spremembe ICR.'}
-  }else if(PROF)h+='<span style="opacity:.7">Čakam na obroke z bolusom (analiza po 3 h od obroka).</span>';
-  if(FD.folders.length){const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a));h+=`<div style="opacity:.6;margin-top:6px">${esc(fs.slice(0,3).map(f=>f.name).join(' · '))}</div>`}
-  return h||'Dodaj prvo živilo in beleži obroke, da dobiš povprečen odziv in odmerek, ki se je najbolje obnesel.'}
+  if(FD.folders.length){const fs=FD.folders.slice().sort((a,b)=>lastT(b)-lastT(a));return`<div style="opacity:.75;font-weight:700">${esc(fs.slice(0,4).map(f=>f.name).join(' · '))}</div>`}
+  return'<span style="opacity:.7">Dodaj prvo živilo.</span>'}
 
 /* ---------- analiza obrokov: kolikšen del ogljikovih hidratov je bil zgrešen ---------- */
 let MEALS={};const MKEY='interpret-meals2';
@@ -1335,8 +1326,9 @@ function profRows(){const ms=icrMeals(7),A=icrAvg(ms),keep=new Set(A.ms);
     pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,new Date().setHours(b[1]%24,30,0,0)):null;
     let adj=null;if(m&&pr&&xs.length>=3){adj=Math.max(-.15,Math.min(.15,pr/m-1));adj=Math.round(adj*20)/20}
     return{b,n:xs.length,m,pr,adj}})}
-function profWidget(){const pb=$('pbig'),pl=$('plab');if(!pb)return;let A={avg:null};try{A=icrAvg(icrMeals(7))}catch(e){ICERR=String(e)}
-  pb.textContent=A.avg?'1:'+fI(A.avg):'—';pl.textContent='ICR · teden'+(/dbg/.test(location.search)?` (${A.n||0}${ICERR?' '+ICERR:''})`:'')}
+function profWidget(){const pb=$('pbig'),pl=$('plab');if(!pb)return;
+  const E=D&&D.raw&&D.raw.E?D.raw.E:[],t0=dayStart(Date.now()),xs=E.filter(e=>e.sgv&&e.mills>=t0).map(e=>e.sgv/K),n=xs.length,ok=xs.filter(v=>v>=3.9&&v<=10).length;
+  pb.textContent=n?Math.round(ok/n*100)+' %':'—';pl.textContent='v ciljnem območju · danes'}
 function icrScatter(P){const bins=[['< 30 g',0,30],['30–60 g',30,60],['> 60 g',60,1e9]],ok=P.filter(p=>!p.out),
   B=bins.map(b=>{const xs=ok.filter(p=>p.c>=b[1]&&p.c<b[2]),C=xs.reduce((a,p)=>a+p.c,0),U=xs.reduce((a,p)=>a+p.u,0);return{l:b[0],n:xs.length,v:U>0?C/U:null}}),
   W=340,H=170,L=34,R=14,T=22,Bt=34,my=Math.min(30,Math.max(12,...B.map(b=>b.v||0))*1.15),y=v=>T+(1-v/my)*(H-T-Bt),pr=PROF&&PROF.icr&&PROF.icr.length?profVal(PROF.icr,Date.now()):null;
@@ -1460,7 +1452,7 @@ function renderFolder(){
   if(!logs.length)h+=`<div class="empty">Ta mapa še nima vnosov. Tapni <b>+ Nov vnos</b>, ko ješ to živilo.</div>`;
   else if(!arrs.length)h+=`<div class="empty">Krivulja se pokaže približno 30 min po obroku in se dopolnjuje 4 ure.</div>`;
   else h+=chartSVG(arrs)+`<div class="fwarn" style="text-align:center">${arrs.length>=3?`${arrs.length} vnosov${matched?' · današnje razmere':''}`:'Premalo vnosov: posamezne krivulje'}</div>`;
-  h+=`</div><div class="w wide">${strategyHtml(sl,logs,matched,tcat)}</div>${warnings(sl)}`;
+  h+='</div>';
   if(logs.length){h+=`<div class="fs">Vnosi</div>`;
     h+=flt.length?flt.map(l=>{const m=metrics(l),c=catOf(l);
       const tags=(c!=='?'?`<span class="tg">${sgn(l.sens)} % dan</span>`:'')+(l.ctx||[]).map(x=>`<span class="tg">${esc(x)}</span>`).join('')+(l.excl?'<span class="tg">izločen</span>':'');
@@ -1571,12 +1563,11 @@ function entrySheet(id){
     if(l.start!=null)rows.push(['Sladkor',`${f1(l.start)} mmol/l`]);
     {const m=metrics(l);if(m){rows.push(['Dvig',`+${f1(m.rise)} mmol/l`]);if(m.fall>=0.3)rows.push(['Padec',`−${f1(m.fall)} mmol/l`])}}
     if(ev&&ev.iob!=null)rows.push(['IOB',`${f1(ev.iob)} E`]);
-    if(ev){const ei=effIcr(l);rows.push(['ICR',ei!=null?`1:${fI(ei)}`:isDone(l)?'—':'analiza še poteka']);
-      if(overCorr(l)){const tu=ev.ins.reduce((a,x)=>a+x.u,0);rows.push(['Ocena',`prevelik padec po korekciji (${f1(tu)} E): manjši bolus, prej`])}}}
+    }
   if(/dbg/.test(location.search)&&D&&D.raw){try{const E=D.raw.E;rows.push(['Dbg',D.raw.tr.filter(x=>ts(x)>l.t+20*6e4&&(x.carbs>0||x.insulin>0)).map(x=>{const T=ts(x),g=gAt(E,T),gp=gAt(E,T-20*6e4),io=iobAt(T);return fm(T)+' '+(x.eventType||'').slice(0,8)+' c'+(x.carbs||0)+' i'+(x.insulin||0)+(x.automatic?' A':'')+' g'+(g==null?'-':(g/K).toFixed(1))+' gp'+(gp==null?'-':(gp/K).toFixed(1))+' io'+(io==null?'-':io.toFixed(1))+' R'+(isRescue(T,x.carbs||0,E,D.raw.tr)?1:0)}).join('<br>')+'<br>end '+(ev&&ev.end?fm(ev.end):'-')])}catch(e){rows.push(['Dbg',String(e)])}}
   const bsum=ev&&ev.bols&&ev.bols.length?ev.bols.reduce((a,x)=>a+x.u,0):l.bolus,csum=ev&&ev.ins?ev.ins.reduce((a,x)=>a+x.u,0):0,rg=ev&&ev.resc?ev.resc.reduce((a,x)=>a+x.g,0):0;
   const mn=ev&&D&&D.raw?minG(D.raw.E,l.t,ev.end||l.t+4*36e5):null,lowEp=mn!=null&&mn<3.9*K;
-  const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div><div><span>Rezultat</span><b>${rg?(lowEp?'hipa':'padec')+' · '+rg+' g':lowEp?'hipa':csum?'dvig':ev?'v redu':'—'}</b></div></div>`;
+  const ovr=l.rescue?'':`<div class="ovw"><div><span>Prebolus</span><b>${o==null?'—':o<=-2?-o+' min':o>=2?'+'+o+' min':'0 min'}</b></div><div><span>Bolus</span><b>${bsum?f1(bsum)+' E':'—'}</b></div><div><span>Korekcije</span><b>${csum?f1(csum)+' E':'—'}</b></div></div>`;
   openSheet(`<h3>${fmtD(l.t)} · ${fmtT(l.t)}</h3>${ovr}${p?chartSVG([p],marksOf(l,O)):'<p>Krivulja še nastaja.</p>'}
   <div class="etb">${rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
   ${D&&D.raw&&!l.rescue&&l.t>Date.now()-23*36e5?`<div class="row"><button data-bro-open="${l.id}">Uredi boluse</button></div>`:''}
